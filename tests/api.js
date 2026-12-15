@@ -39,7 +39,8 @@ const doc=n=>({v:1,off:[{id:1,name:'Spielzug '+n,players:[]}],def:[],bands:[]});
   const p1=await call({a:'publish',t,doc:doc(1),base:0,schema:2});ok(p1.ok&&p1.team.rev===1&&p1.team.by==='Alex','Veröffentlichen');
   const c1=await call({a:'publish',t,doc:doc(2),base:0,schema:2});ok(c1.status===409&&c1.err==='conflict'&&c1.team.rev===1,'veraltete Basis: Konflikt statt Überschreiben');
   ok((await call({a:'pull',code})).doc.off[0].name==='Spielzug 1','nach Konflikt steht der alte Stand');
-  ok((await call({a:'publish',t,doc:doc(2),base:0,schema:2,force:true})).team.rev===2,'bewusst überschreiben');
+  ok((await call({a:'publish',t,doc:doc(2),base:0,schema:2,force:true,seen:0})).err==='conflict','überschreiben nur des Stands, den man gesehen hat');
+  ok((await call({a:'publish',t,doc:doc(2),base:0,schema:2,force:true,seen:1})).team.rev===2,'bewusst überschreiben');
   const o=await call({a:'publish',t,doc:doc(3),base:2,schema:1});ok(o.err==='old_app'&&o.need===2,'ältere App darf nicht veröffentlichen');
   ok((await call({a:'pull',code:code.toLowerCase().replace(/(.{5})/,'$1-')})).ok,'Code klein und mit Trennstrich');
   const evil=doc(4);evil.off[0].name='<img src=x onerror=alert(1)>"\';--';
@@ -64,7 +65,7 @@ const doc=n=>({v:1,off:[{id:1,name:'Spielzug '+n,players:[]}],def:[],bands:[]});
   ok((await call({a:'reset',admin:'falsch',email:mail,new:'zurueckgesetzt'})).err==='bad_admin','Zurücksetzen nur mit Betreiber-Schlüssel');
   ok((await call({a:'reset',admin,email:mail,new:'zurueckgesetzt'})).ok&&(await call({a:'login',email:mail,pw:'zurueckgesetzt'})).ok,'Betreiber setzt Passwort zurück');
   ok((await call({a:'logout',t:j.t})).ok&&(await call({a:'me',t:j.t})).status===401,'Abmelden');
-  for(const f of ['flagplaybook-data/playbook.sqlite','data/config.php','config.php'])ok((await fetch(new URL(f,url))).status===404,f+' nicht abrufbar');
+  for(const f of ['flagplaybook-data/playbook.sqlite','data/config.php','config.php','data/'+fs.readdirSync(path.join(dir,'data')).find(f=>/sqlite$/.test(f))])ok((await fetch(new URL(f,url))).status===404,f+' nicht abrufbar');
   // Anmeldung nur mit Schlüssel
   fs.writeFileSync(path.join(dir,'data','config.php'),cfg.replace("'signup' => 'open'","'signup' => 'key'"));
   ok((await (await fetch(url)).json()).signup==='key','Betreiber schließt die Anmeldung');
@@ -79,6 +80,7 @@ const doc=n=>({v:1,off:[{id:1,name:'Spielzug '+n,players:[]}],def:[],bands:[]});
   // Grenzen
   let n=0,last;for(let i=0;i<8;i++){last=await call({a:'register',email:'m'+i+'@example.org',pw,name:'M',team:'M'+i});if(last.ok)n++;}
   ok(n===4&&last.status===429,'höchstens 5 neue Teams pro Tag und Anschluss (eines gab es schon)');
+  ok((await call({a:'register',email:'nul@example.org',pw:'mit\u0000null-zeichen',name:'N',team:'N'})).status<=500&&(await call({a:'me',t:'x'.repeat(64)})).status===401,'ungewöhnliche Eingaben geben eine geordnete Antwort');
   let s;for(let i=0;i<25;i++)s=await call({a:'login',email:'x'+i+'@example.org',pw:'falsch-falsch'});ok(s.status===429,'viele Fehlversuche werden gebremst');
   let g;for(let i=0;i<32;i++)g=await call({a:'pull',code:'ZZZZZZZZ'+String(i).padStart(2,'0')});ok(g.status===429,'Raten von Team-Codes wird gebremst');
  }finally{if(php)php.kill();if(dir)fs.rmSync(dir,{recursive:true,force:true});}

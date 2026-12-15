@@ -54,6 +54,7 @@ const XSS='Rhinos <img src=x onerror="window.__x=1">';
   await P.click('#btnPlay');await P.waitForTimeout(400);
   ok(await P.evaluate(()=>+document.querySelector('#scrub').value>0),'Abspielen läuft');
   ok(await P.evaluate(()=>window.ffBack())&&await P.evaluate(()=>document.body.dataset.view==='home'&&!!document.body.dataset.team),'Zurück führt zur Team-Übersicht');
+  ok(await P.evaluate(()=>window.ffBack())===false&&await P.evaluate(()=>!!document.body.dataset.team),'Zurück in der Team-Übersicht verlässt die Team-Ansicht nicht');
   await P.reload();await P.waitForSelector('body[data-team]');
   ok(true,'Team-Ansicht übersteht das Neuladen');
 
@@ -104,6 +105,19 @@ const XSS='Rhinos <img src=x onerror="window.__x=1">';
   await A.waitForFunction(c=>!document.querySelector('#team').innerText.includes(c),code.slice(0,5)+'-'+code.slice(5));
   await P.reload();await P.waitForFunction(()=>/gilt nicht mehr/.test(document.querySelector('#team').innerText));
   ok(await P.locator('[data-act=teamOpen]').isEnabled(),'alter Code: Spieler wird informiert, letzter Stand bleibt lesbar');
+  /* neuer Link, während der alte Code noch gespeichert ist: der neue gewinnt */
+  const code2=(await ls(A,'-konto')).team.code;
+  await P.evaluate(l=>window.ffImport('Hier unser Playbook: '+l+' bis morgen'),srv+'/#team='+code2);
+  await P.waitForSelector('body[data-team]');await P.waitForTimeout(600);
+  ok((await ls(P,'-team')).code===code2&&!(await ls(P,'-team')).gone,'neuer Beitrittslink ersetzt den abgelaufenen Code, auch mitten im Text');
+  await P.click('[data-act=teamExit]');
+  /* feindlicher Inhalt: ids und Versionsnummer dürfen nichts ausführen */
+  const H=await open(),evil='"><img src=x onerror="window.__x=1">';
+  await H.route('**/evil/api.php',r=>r.fulfill({contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify({v:1,ok:true,team:{name:evil,rev:evil,at:evil,by:evil,code:evil},
+    doc:{v:1,off:[{id:evil,name:evil,players:[0,1,2,3,4].map(i=>({label:evil,x:5+i*3,y:0,route:[{x:0,y:5}],options:[]}))}],def:[{id:evil,name:evil,players:[0,1,2,3,4].map(i=>({label:'D',x:5+i*3,y:6,job:'zone'}))}],bands:[{id:evil,name:evil,side:'off',items:[evil],versions:[]}]}})}));
+  await H.click('[data-act=teamForm][data-k=code]');await fill(H,{server:'http://127.0.0.1:1/evil/',code:'ABCDE12345'});
+  await H.waitForSelector('body[data-team]');await H.locator('[data-act=selOff]').first().click();await H.waitForTimeout(300);
+  ok(await H.evaluate(()=>window.__x)===undefined&&await H.locator('img').count()===0,'feindlicher Server: nichts wird ausgeführt');
   await A.locator('#team summary').click();await A.click('[data-act=teamLogout]');
   ok(/Als Trainer anmelden/.test(await text(A))&&!(await ls(A,'-konto')),'Abmelden');
   await A.click('[data-act=teamForm][data-k=login]');await fill(A,{server:srv,email:'alex@example.org',pw:'lang-genug-123'});

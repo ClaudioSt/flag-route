@@ -245,7 +245,8 @@ function normPts(a,p){
 }
 function normalize(o){
   if(!o||typeof o!=="object"||!Array.isArray(o.off)||+o.v>1)return null;
-  const ids={},id=v=>{v=String(v||uid());while(ids[v])v=uid();ids[v]=1;return v;};
+  const ids={},id=v=>{v=String(v||"");if(!/^[\w-]{1,24}$/.test(v))v=uid(); /* ids landen in Attributen */
+    while(ids[v])v=uid();ids[v]=1;return v;};
   const off=[];
   o.off.forEach(p=>{
     if(!p||!Array.isArray(p.players)||p.players.length!==5)return;
@@ -320,7 +321,7 @@ function sharedCode(text){const m=/#p=([\w-]+)/.exec(String(text));return m?m[1]
 
 let loadMsg="";
 let state, dirty=false, undo=[], art=null, artReady=false, msg="";
-const ui={team:false,tf:"",conf:null,inv:"",tlink:"",busy:false,needKey:false,link:"",view:"home",mode:"draw",warn:false,pick:false,sheet:"",side:"off",sel:null,tool:null,optK:-1,branchPending:false,t:0,playing:false,rate:1};
+const ui={askServer:false,team:false,tf:"",conf:null,inv:"",tlink:"",busy:false,needKey:false,link:"",view:"home",mode:"draw",warn:false,pick:false,sheet:"",side:"off",sel:null,tool:null,optK:-1,branchPending:false,t:0,playing:false,rate:1};
 let sim=null, drag=null, inputSnap=null, raf=0, last=0;
 
 const curPlay=()=>state.off.find(p=>p.id===state.curOff)||state.off[0];
@@ -946,7 +947,7 @@ function normBands(o,off,def){
     const item=x=>{let n=null;try{n=side==="off"?normalize({v:1,off:[x]}).off[0]:normalize({v:1,off:[newPlay()],def:[x]}).def[0];}catch(e){}if(n)n.id="";return n;};
     const base=s=>({name:String(s.name==null?"Band":s.name).slice(0,40),side,w:num(s.w,120,40,200),h:num(s.h,63,30,140),
       layout:LAYOUTS[s.layout]?s.layout:"d6",names:s.names!==false,bw:!!s.bw});
-    const r=Object.assign({id:String(b.id||uid())},base(b),{copies:Math.round(num(b.copies,6,1,24)),
+    const r=Object.assign({id:/^[\w-]{1,24}$/.test(String(b.id))?String(b.id):uid()},base(b),{copies:Math.round(num(b.copies,6,1,24)),
       items:(Array.isArray(b.items)?b.items:[]).filter(i=>pool.some(x=>x.id===i)&&!seen[i]&&(seen[i]=1)).slice(0,32),versions:[]});
     (Array.isArray(b.versions)?b.versions:[]).slice(-12).forEach(v=>{
       if(!v||!v.snap)return;
@@ -1225,7 +1226,6 @@ window.ffBack=function(){
   if(ui.warn){ui.warn=false;renderBar();return true;}
   if(ui.pick){ui.pick=false;renderLists();return true;}
   if(ui.view==="band"){goHome();return true;}
-  if(ui.view!=="play"&&ui.team){teamExit();return true;}
   if(ui.view!=="play"&&ui.tf){ui.tf="";renderLists();return true;}
   if(ui.view!=="play")return false;
   if(ui.mode==="play"&&!ui.team){stop();renderAll();return true;}
@@ -1358,8 +1358,8 @@ function say(m,un){msg=m;shown=m;renderHead();toast(m,un);}
 /* Playbook-Text ersetzt das Playbook, ein geteilter Link fügt einen Spielzug hinzu */
 function importText(text){
   text=String(text||"").replace(/^\uFEFF/,"").trim();
-  const tm=TEAM&&/^https?:\/\/\S+#team=([\w-]+)$/i.exec(text);
-  if(tm){teamJoin(tm[1],serverUrl(text));return;}
+  const tm=TEAM&&/(https?:\/\/\S+)#team=([\w-]+)/i.exec(text);
+  if(tm){teamJoin(tm[2],serverUrl(tm[1]));return;}
   teamExit();
   const code=sharedCode(text);
   if(code){takeShared(code);return;}
@@ -1475,15 +1475,27 @@ async function api(body,server){
   if(!server)throw {err:"no_server"};
   let r,j=null;
   /* text/plain: so braucht der Browser keine Voranfrage, der Server liest den Text ohnehin als JSON */
-  try{r=await fetch(server,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(body),cache:"no-store"});}catch(e){throw {err:"offline"};}
-  try{j=await r.json();}catch(e){}
-  if(!j||typeof j.ok!=="boolean")throw {err:"no_api"};
+  const ac=window.AbortController?new AbortController():null,tm=setTimeout(()=>{if(ac)ac.abort();},15000);
+  try{r=await fetch(server,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(body),cache:"no-store",signal:ac?ac.signal:undefined});j=await r.json();}
+  catch(e){if(!r)throw {err:"offline"};}
+  finally{clearTimeout(tm);}
+  if(!j||typeof j!=="object"||typeof j.ok!=="boolean")throw {err:"no_api"};
+  /* Der Server ist frei wählbar, seine Antwort also fremder Inhalt: nur erwartete Typen durchlassen */
+  if(j.team&&typeof j.team==="object")j.team={name:String(j.team.name||"").slice(0,60),code:String(j.team.code||"").replace(/[^0-9A-Z]/g,"").slice(0,16),rev:Math.round(+j.team.rev)||0,at:Math.round(+j.team.at)||0,by:String(j.team.by||"").slice(0,40)};
+  else delete j.team;
+  if(j.me)j.me={name:String(j.me.name||"").slice(0,40),email:String(j.me.email||"").slice(0,120)};
+  if(j.invite!=null)j.invite=String(j.invite).replace(/[^0-9A-Z]/g,"").slice(0,16);
+  if(j.t!=null)j.t=String(j.t).replace(/[^0-9a-f]/g,"");
+  j.err=String(j.err||"").replace(/[^a-z_]/g,"").slice(0,30);
   if(!j.ok)throw j;
   return j;
 }
 function teamErr(e){
   const c=(e&&e.err)||"";
   if(c==="login_needed"){const k=jget("-konto");if(k){k.t="";jset("-konto",k);}ui.tf="";ui.conf=null;}
+  const k0=jget("-konto"),t0=joined();
+  if((c==="no_api"||c==="offline")&&!ui.askServer&&ui.tf&&!TEAM_SERVER&&!(k0&&k0.server)&&!(t0&&t0.server)&&!$("tf-server")){
+    ui.askServer=true;keepForm();say("Unter dieser Adresse läuft kein Team-Server. Trag die Adresse eures Team-Servers ein.");return;}
   say(TERR[c]||"Das hat nicht geklappt"+(c?" ("+c+")":"")+".");
   if(c==="login_needed")renderLists();
 }
@@ -1505,9 +1517,9 @@ async function teamDo(){
   ui.busy=true;
   try{
     if(f==="code"){
-      const v=g("code"),m=/#team=([\w-]+)/.exec(v);
-      if(m&&/^https?:/i.test(v))server=serverUrl(v);
-      await teamJoin(m?m[1]:v,server);return;
+      const v=g("code"),m=/(https?:\/\/\S+)#team=([\w-]+)/i.exec(v);
+      if(m)server=serverUrl(m[1]);
+      await teamJoin(m?m[2]:v,server);return;
     }
     if(f==="pw"){await api({a:"passwd",t:k.t,old:raw("old"),new:raw("pw")},k.server);ui.tf="";say("Passwort geändert. Andere Geräte sind abgemeldet.");renderLists();return;}
     if(f==="del"){r=await api({a:"delete",t:k.t,pw:raw("pw")},k.server);jset("-konto",null);ui.tf="";
@@ -1553,10 +1565,14 @@ function teamExit(){
   state=mine;undo=mineUndo;mine=mineUndo=null;ui.team=false;delete document.body.dataset.team;jset("-ansicht",null);
   ui.sel=null;inval();goHome();
 }
+let refreshed=0;
 async function teamRefresh(quiet){
-  const t=joined();if(!t)return;
+  const t=joined();if(!t||(quiet&&t.gone))return; /* ein abgelaufener Code wird nicht bei jedem Start neu versucht */
+  const still=()=>{const n=joined();return !!n&&n.code===t.code&&n.server===t.server;}; /* inzwischen anderes Team oder verlassen? */
+  refreshed=Date.now();
   try{
     const r=await api({a:"pull",code:t.code},t.server),neu=r.team.rev!==t.rev||!!t.gone;
+    if(!still())return;
     jset("-team",{server:t.server,code:t.code,name:r.team.name,rev:r.team.rev,at:r.team.at,by:r.team.by,doc:r.doc});
     if(neu&&ui.team){
       const n=teamState(joined()),co=state.curOff,cd=state.curDef;
@@ -1565,22 +1581,23 @@ async function teamRefresh(quiet){
     if(r.team.rev!==t.rev)say("Team-Playbook aktualisiert: Version "+r.team.rev+".");else if(!quiet)say("Das Team-Playbook ist aktuell (Version "+t.rev+").");
     if(neu||!quiet)renderAll();
   }catch(e){
+    if(!still())return;
     if(e.err==="no_team"&&!t.gone){t.gone=true;jset("-team",t);renderLists();}
     if(!quiet)teamErr(e);
   }
 }
 /* Trainer: beim Start nachsehen, ob jemand anderes veröffentlicht hat. Geladen wird nichts von selbst. */
 async function teamCheck(){
-  const k=konto();if(!k)return;
-  try{const r=await api({a:"head",t:k.t},k.server);k.seen={rev:r.team.rev,at:r.team.at,by:r.team.by};k.team={name:r.team.name,code:r.team.code};jset("-konto",k);if(!ui.tf)renderLists();}
-  catch(e){if(e.err==="login_needed"){k.t="";jset("-konto",k);renderLists();}}
+  let k=konto();if(!k)return;
+  try{const r=await api({a:"head",t:k.t},k.server);k=konto();if(!k)return;k.seen={rev:r.team.rev,at:r.team.at,by:r.team.by};k.team={name:r.team.name,code:r.team.code};jset("-konto",k);if(!ui.tf)renderLists();}
+  catch(e){if(e.err==="login_needed"){k=jget("-konto");if(k){k.t="";jset("-konto",k);renderLists();}}}
 }
 async function teamPublish(force){
   const k=konto();if(!k||ui.busy)return;
   const json=JSON.stringify(teamDoc());
   ui.busy=true;
   try{
-    const r=await api({a:"publish",t:k.t,doc:JSON.parse(json),base:k.rev,schema:TEAM_SCHEMA,force:!!force},k.server);
+    const r=await api({a:"publish",t:k.t,doc:JSON.parse(json),base:k.rev,schema:TEAM_SCHEMA,force:!!force,seen:(k.seen&&k.seen.rev)||0},k.server);
     k.rev=r.team.rev;k.pub=hsh(json);k.seen={rev:r.team.rev,at:r.team.at,by:r.team.by};jset("-konto",k);ui.conf=null;
     say("Veröffentlicht: Version "+r.team.rev+". Spieler sehen sie beim nächsten Öffnen.");renderLists();
   }catch(e){
@@ -1596,7 +1613,9 @@ async function teamLoad(){
     const r=await api({a:"pull",t:k.t},k.server),n=r.doc&&normalize(Object.assign({},r.doc,{v:1}));
     if(!r.doc){say("Das Team hat noch nichts veröffentlicht.");return;}
     if(!n){say("Der Team-Stand stammt aus einer neueren Version der App. Bitte aktualisieren.");return;}
-    jset("-vorher",{savedAt:Date.now(),state}); /* der eigene Stand bleibt unter „Sichern“ abrufbar */
+    if(ui.team)return;
+    /* der eigene Stand bleibt unter „Sichern“ abrufbar; ohne diese Kopie wird nichts ersetzt */
+    if(!jset("-vorher",{savedAt:Date.now(),state})){say("Der Speicher dieses Geräts ist voll. Sichere dein Playbook erst als Datei, dann lässt sich der Team-Stand laden.");return;}
     stop();endTool(true);ui.sel=null;ui.link="";undo=[];state=n;ui.conf=null;
     k.rev=r.team.rev;k.pub=hsh(JSON.stringify(teamDoc()));k.seen={rev:r.team.rev,at:r.team.at,by:r.team.by};jset("-konto",k);
     changed();
@@ -1617,7 +1636,7 @@ function teamAct(a,el){
   switch(a){
     case "teamForm":ui.tf=el.dataset.k||"";ui.conf=null;ui.inv="";ui.tlink="";renderLists();{const f=document.querySelector("#team input");if(f&&ui.tf)f.focus();}return;
     case "teamDo":teamDo();return;
-    case "teamOpen":teamOpen();return;
+    case "teamOpen":if(!ui.busy)teamOpen();return; /* nicht, während ein Team-Stand geladen wird */
     case "teamExit":teamExit();return;
     case "teamRefresh":teamRefresh(false);return;
     case "teamLeave":teamExit();jset("-team",null);ui.tf="";say("Team verlassen. Das Team-Playbook ist von diesem Gerät entfernt.");renderLists();return;
@@ -1633,7 +1652,7 @@ function teamAct(a,el){
 }
 function teamSection(){
   if(!TEAM)return "";
-  const k=konto(),t=joined(),old=jget("-konto"),needServer=!apiUrl();
+  const k=konto(),t=joined(),old=jget("-konto"),needServer=!apiUrl()||ui.askServer;
   const inp=(id,label,type,extra)=>'<label class="f"><span>'+label+'</span><input type="'+(type||"text")+'" id="tf-'+id+'" '+(extra||"")+'><i></i></label>';
   const srv=needServer?inp("server","Team-Server","url",'placeholder="playbook.verein.de" autocapitalize="off" autocomplete="url"'):"";
   const mail=inp("email","E-Mail","email",'autocomplete="username" autocapitalize="off" value="'+esc((old&&old.me&&old.me.email)||"")+'"');
@@ -1701,10 +1720,12 @@ function teamLists(){
   }
   return h;
 }
-function teamStart(){
+function teamStart(joining){
   if(!TEAM)return;
-  if(jget("-ansicht")==="team"&&joined()&&joined().doc)teamOpen();
-  teamRefresh(true);teamCheck();
+  if(!joining){if(jget("-ansicht")==="team"&&joined()&&joined().doc)teamOpen();teamRefresh(true);}
+  teamCheck();
+  /* wer die Seite offen lässt, bekommt den neuen Stand beim Zurückkommen */
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Date.now()-refreshed>60000){teamRefresh(true);teamCheck();}});
 }
 function setDef(id){endTool(true);if(ui.side==="def")ui.sel=null;state.curDef=id||null;changed();}
 function clone(o,name){const c=JSON.parse(JSON.stringify(o));c.id=uid();c.name=name;return c;}
@@ -1766,9 +1787,9 @@ function act(a,el){
     case "bandVerDel":{const b=curBand(),i=+el.dataset.i;if(!b||!b.versions[i])return;pushUndo();const v=b.versions.splice(i,1)[0];changed();toast("Version v"+v.n+" gelöscht.",true);return;}
     case "bandDel":{const b=curBand();if(!b)return;pushUndo();state.bands=bands().filter(x=>x!==b);state.curBand=null;goHome();changed();toast("Band „"+b.name+"“ gelöscht.",true);return;}
     case "fileIn":$("fileIn").click();return;
-    case "restore":{{const k=konto();if(k){k.rev=-1;jset("-konto",k);}} /* der alte Stand baut auf keinem Team-Stand auf */
-      let o=null;try{o=normalize(JSON.parse(localStorage.getItem(KEY+"-vorher")).state);}catch(e){}
+    case "restore":{let o=null;try{o=normalize(JSON.parse(localStorage.getItem(KEY+"-vorher")).state);}catch(e){}
       if(!o){say("Es gibt keinen früheren Stand mehr.");return;}
+      {const k=konto();if(k){k.rev=-1;jset("-konto",k);}} /* der alte Stand baut auf keinem Team-Stand auf */
       const cur=JSON.stringify({savedAt:Date.now(),state});pushUndo();stop();endTool(true);ui.sel=null;state=o;changed();
       try{localStorage.setItem(KEY+"-vorher",cur);}catch(e){}
       say("Stand vor dem letzten Einlesen wiederhergestellt.",true);return;}
@@ -1812,7 +1833,8 @@ function start(hot){
     msg="Das gespeicherte Playbook ließ sich nicht anzeigen. Es wurde beiseitegelegt, geladen sind die Beispiele.";renderHead();
   }
   if(loadMsg){msg=loadMsg;renderHead();}
-  fromHash();teamStart();
+  const joining=TEAM&&/^#team=/.test(location.hash);
+  fromHash();teamStart(joining);
   window.addEventListener("hashchange",()=>{if(!fromHash())onHash();});
   document.addEventListener("change",e=>{const el=e.target;if(el.id!=="fileIn"||!el.files[0])return;
     const f=el.files[0];el.value="";

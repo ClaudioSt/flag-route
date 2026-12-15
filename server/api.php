@@ -42,6 +42,7 @@ function code(int $n): string { $s = ''; for ($i = 0; $i < $n; $i++) $s .= ALPHA
 
 /* Legt beim ersten Aufruf Ordner und Schlüssel an. Die Schlüssel liest der Betreiber in config.php nach. */
 function config(): array {
+    static $cached = null; if ($cached) return $cached;
     $dir = dataDir(); $f = $dir . '/config.php';
     if (!is_file($f)) {
         if (!is_dir($dir) && !@mkdir($dir, 0700, true)) fail('setup_dir', 500);
@@ -58,14 +59,15 @@ function config(): array {
     }
     $c = require $f;
     if (!is_array($c) || empty($c['invite_key']) || empty($c['admin_key']) || empty($c['salt'])) fail('setup_config', 500);
-    return $c;
+    return $cached = $c;
 }
 function db(): PDO {
     static $db = null;
     if ($db) return $db;
-    $db = new PDO('sqlite:' . dataDir() . '/playbook.sqlite', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+    // der Dateiname ist nicht erratbar, falls der Ordner doch einmal im Web-Verzeichnis landet
+    $db = new PDO('sqlite:' . dataDir() . '/playbook-' . substr(hash('sha256', config()['salt']), 0, 16) . '.sqlite', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
     $db->exec('PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON;');
-    $db->exec('CREATE TABLE IF NOT EXISTS teams(id INTEGER PRIMARY KEY, name TEXT NOT NULL, code TEXT NOT NULL UNIQUE, rev INTEGER NOT NULL DEFAULT 0, schema INTEGER NOT NULL DEFAULT 0, doc TEXT, at INTEGER NOT NULL DEFAULT 0, by TEXT NOT NULL DEFAULT "");
+    $db->exec('CREATE TABLE IF NOT EXISTS teams(id INTEGER PRIMARY KEY, name TEXT NOT NULL, code TEXT NOT NULL UNIQUE, rev INTEGER NOT NULL DEFAULT 0, schema INTEGER NOT NULL DEFAULT 0, doc TEXT, at INTEGER NOT NULL DEFAULT 0, by TEXT NOT NULL DEFAULT \'\');
       CREATE TABLE IF NOT EXISTS versions(team_id INTEGER NOT NULL, rev INTEGER NOT NULL, doc TEXT NOT NULL, at INTEGER NOT NULL, by TEXT NOT NULL, PRIMARY KEY(team_id, rev));
       CREATE TABLE IF NOT EXISTS coaches(id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE, name TEXT NOT NULL, pw TEXT NOT NULL, team_id INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS sessions(th TEXT PRIMARY KEY, coach_id INTEGER NOT NULL, exp INTEGER NOT NULL);
@@ -90,7 +92,7 @@ function hit(string $k, int $window): void {
     $now = time(); $r = one('SELECT start FROM throttle WHERE k=?', [$k]);
     if (!$r || $r['start'] <= $now - $window) run('INSERT OR REPLACE INTO throttle(k,start,n) VALUES(?,?,1)', [$k, $now]);
     else run('UPDATE throttle SET n=n+1 WHERE k=?', [$k]);
-    if (random_int(0, 200) === 0) run('DELETE FROM throttle WHERE start<?', [$now - 86400]);
+    if (random_int(0, 200) === 0) { run('DELETE FROM throttle WHERE start<?', [$now - 86400]); run('DELETE FROM sessions WHERE exp<?', [$now]); run('DELETE FROM invites WHERE exp<?', [$now]); }
 }
 function guard(array $keys, int $max, int $window): void {
     foreach ($keys as $k) if (throttled($k, $max, $window)) { header('Retry-After: ' . $window); fail('slow_down', 429); }
@@ -125,21 +127,21 @@ function uniqueCode(): string { do { $c = code(10); } while (one('SELECT 1 FROM 
 function teamFor(array $in, array $cfg): array {
     if (!empty($in['t'])) { $c = coach($in); return one('SELECT * FROM teams WHERE id=?', [$c['team_id']]) ?? fail('no_team', 404); }
     $ip = 'code:' . ipKey($cfg);
-    guard([$ip], 30, 600); guard(['code:all'], 400, 600);
+    guard([$ip], 30, 600); // der Code hat 32^10 Möglichkeiten; eine Grenze für alle zusammen würde nur ehrliche Spieler aussperren
     $t = one('SELECT * FROM teams WHERE code=?', [cleanCode(str($in, 'code', 40, 1))]);
-    if (!$t) { hit($ip, 600); hit('code:all', 600); fail('no_team', 404); }
+    if (!$t) { hit($ip, 600); fail('no_team', 404); }
     return $t;
 }
 
 /* ---------- Selbsttest: als Erstes nach dem Hochladen aufrufen ---------- */
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if (!isset($_GET['selftest'])) { $c = config(); out(['ok' => true, 'name' => 'Flag Playbook Team-Server', 'signup' => signupOpen($c) ? 'open' : 'key']); }
-    $dir = dataDir(); $r = ['php' => PHP_VERSION, 'php_ok' => PHP_VERSION_ID >= 80100, 'pdo_sqlite' => extension_loaded('pdo_sqlite'),
+    $dir = dataDir(); $r = ['php' => PHP_VERSION, 'php_ok' => PHP_VERSION_ID >= 80100, 'pdo_sqlite' => extension_loaded('pdo_sqlite'), 'mbstring' => extension_loaded('mbstring'),
         'https' => (($_SERVER['HTTPS'] ?? '') !== '' && $_SERVER['HTTPS'] !== 'off') || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https'];
-    try { config(); $r['data_dir_writable'] = is_writable($dir); db(); run('INSERT OR REPLACE INTO throttle(k,start,n) VALUES("selftest",?,1)', [time()]); $r['database'] = true; }
+    try { config(); $r['data_dir_writable'] = is_writable($dir); db(); run("INSERT OR REPLACE INTO throttle(k,start,n) VALUES('selftest',?,1)", [time()]); $r['database'] = true; }
     catch (Throwable $e) { $r['data_dir_writable'] = $r['data_dir_writable'] ?? false; $r['database'] = false; }
     $r['data_outside_webroot'] = !insideWebroot($dir);
-    $r['ok'] = $r['php_ok'] && $r['pdo_sqlite'] && $r['https'] && $r['data_dir_writable'] && $r['database'] && $r['data_outside_webroot'];
+    $r['ok'] = $r['php_ok'] && $r['pdo_sqlite'] && $r['mbstring'] && $r['https'] && $r['data_dir_writable'] && $r['database'] && $r['data_outside_webroot'];
     out($r);
 }
 
@@ -166,10 +168,10 @@ try {
     }
     case 'join': { // weiterer Trainer für ein bestehendes Team, mit Einmal-Code eines Trainers
         guard(['reg:' . $ip], 10, 3600);
-        $inv = one('SELECT * FROM invites WHERE code=? AND exp>?', [cleanCode(str($in, 'invite', 60, 1)), time()]);
-        if (!$inv) { hit('reg:' . $ip, 3600); fail('bad_invite', 403); }
-        $e = email($in); $p = pw($in); $name = str($in, 'name', 40, 1);
+        $ic = cleanCode(str($in, 'invite', 60, 1)); $e = email($in); $p = pw($in); $name = str($in, 'name', 40, 1);
         db()->exec('BEGIN IMMEDIATE');
+        $inv = one('SELECT * FROM invites WHERE code=? AND exp>?', [$ic, time()]);
+        if (!$inv) { db()->exec('ROLLBACK'); hit('reg:' . $ip, 3600); fail('bad_invite', 403); }
         if (one('SELECT 1 FROM coaches WHERE email=?', [$e])) { db()->exec('ROLLBACK'); fail('email_taken', 409); }
         run('INSERT INTO coaches(email,name,pw,team_id) VALUES(?,?,?,?)', [$e, $name, password_hash($p, PASSWORD_DEFAULT), $inv['team_id']]); $cid = (int)db()->lastInsertId();
         run('DELETE FROM invites WHERE code=?', [$inv['code']]);
@@ -178,7 +180,7 @@ try {
     }
     case 'login': {
         $e = strtolower(str($in, 'email', 120, 1)); $p = (string)($in['pw'] ?? '');
-        $ke = 'login:' . substr(hash('sha256', $cfg['salt'] . '|' . $e), 0, 24);
+        $ke = 'login:' . substr(hash('sha256', $cfg['salt'] . '|' . $e . '|' . $ip), 0, 24); // je Adresse und Anschluss: Fremde sperren so niemanden aus
         guard(['login:' . $ip], 20, 600); guard([$ke], 10, 600);
         $c = one('SELECT * FROM coaches WHERE email=?', [$e]);
         // gleiche Antwort und gleicher Aufwand, ob es die Adresse gibt oder nicht
@@ -203,11 +205,13 @@ try {
         $json = json_encode($doc, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         if ($json === false || strlen($json) > MAX_DOC) fail('too_large', 413);
         $schema = (int)($in['schema'] ?? 0); $base = (int)($in['base'] ?? -1); $force = !empty($in['force']);
+        if ($schema < 0 || $schema > 99) fail('bad_request');
+        guard(['pub:' . $c['id']], 60, 3600); hit('pub:' . $c['id'], 3600);
         db()->exec('BEGIN IMMEDIATE');
         $t = one('SELECT * FROM teams WHERE id=?', [$c['team_id']]);
         // eine ältere App kennt neuere Felder nicht und würde sie beim Veröffentlichen für alle löschen
         if ($schema < (int)$t['schema']) { db()->exec('ROLLBACK'); fail('old_app', 409, ['need' => (int)$t['schema']]); }
-        if (!$force && $base !== (int)$t['rev']) { db()->exec('ROLLBACK'); fail('conflict', 409, ['team' => teamInfo($t)]); }
+        if ($base !== (int)$t['rev'] && !($force && (int)($in['seen'] ?? -2) === (int)$t['rev'])) { db()->exec('ROLLBACK'); fail('conflict', 409, ['team' => teamInfo($t)]); }
         $rev = (int)$t['rev'] + 1; $now = time();
         run('UPDATE teams SET rev=?, schema=?, doc=?, at=?, by=? WHERE id=?', [$rev, $schema, $json, $now, $c['name'], $t['id']]);
         run('INSERT INTO versions(team_id,rev,doc,at,by) VALUES(?,?,?,?,?)', [$t['id'], $rev, $json, $now, $c['name']]);
@@ -235,14 +239,14 @@ try {
         out(['ok' => true, 'invite' => $code]);
     }
     case 'passwd': { // Passwort ändern; alle anderen Geräte werden abgemeldet
-        $c = coach($in);
+        $c = coach($in); guard(['login:' . $ip], 20, 600);
         if (!password_verify((string)($in['old'] ?? ''), $c['pw'])) { hit('login:' . $ip, 600); fail('bad_login', 401); }
         run('UPDATE coaches SET pw=? WHERE id=?', [password_hash(pw($in, 'new'), PASSWORD_DEFAULT), $c['id']]);
         run('DELETE FROM sessions WHERE coach_id=? AND th<>?', [$c['id'], hash('sha256', (string)$in['t'])]);
         out(['ok' => true]);
     }
     case 'delete': { // eigenes Konto löschen; mit dem letzten Trainer verschwindet auch das Team samt Playbook
-        $c = coach($in);
+        $c = coach($in); guard(['login:' . $ip], 20, 600);
         if (!password_verify((string)($in['pw'] ?? ''), $c['pw'])) { hit('login:' . $ip, 600); fail('bad_login', 401); }
         db()->exec('BEGIN IMMEDIATE');
         run('DELETE FROM sessions WHERE coach_id=?', [$c['id']]); run('DELETE FROM coaches WHERE id=?', [$c['id']]);
@@ -262,8 +266,7 @@ try {
     }
     default: fail('unknown_action', 404);
     }
-} catch (PDOException $e) {
-    if (db()->inTransaction()) db()->exec('ROLLBACK');
+} catch (Throwable $e) { // offene Transaktionen verfallen mit dem Ende der Anfrage
     error_log('flagplaybook: ' . $e->getMessage());
     fail('server', 500);
 }
