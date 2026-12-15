@@ -1,0 +1,7 @@
+# Bauergebnisse
+android/out/
+android/assets/index.html
+*.apk
+*.idsig
+# Signaturschlüssel: gehört nicht ins Repository, getrennt aufbewahren
+android/keystore.jks
