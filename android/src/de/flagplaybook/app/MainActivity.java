@@ -69,7 +69,7 @@ public class MainActivity extends Activity {
         pendingText = text;
         Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
-        i.setType("application/json");
+        i.setType(name.endsWith(".pdf") ? "application/pdf" : "application/json");
         i.putExtra(Intent.EXTRA_TITLE, name);
         try { startActivityForResult(i, REQ_SAVE); }
         catch (ActivityNotFoundException e) { pendingText = null; note("Auf diesem Gerät gibt es keine App zum Ablegen von Dateien."); }

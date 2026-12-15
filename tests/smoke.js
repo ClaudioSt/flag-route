@@ -84,6 +84,31 @@ const ok=(cond,what)=>{console.log((cond?'ok   ':'FAIL ')+what);if(!cond)failed+
   await p.locator('#fileIn').setInputFiles(bad);await p.waitForTimeout(200);
   ok(/kein Playbook/.test(await toast())&&(await st()).off.length===3,'Fremde Datei wird abgelehnt, das Playbook bleibt');
 
+  /* Wristband */
+  ok(!(await st()).bands,'Stand ohne Bänder lädt (altes Datenformat)');
+  await p.locator('[data-act=bandNew][data-side=off]').tap();
+  ok(await body('view')==='band'&&(await st()).bands[0].items.length===3,'Neues Band Offense enthält die vorhandenen Spielzüge');
+  await p.locator('[data-act=bandDrop]').first().tap();await p.locator('#f-bLayout').selectOption('d8');
+  ok((await st()).bands[0].items.length===2&&await p.locator('#bandPrev svg').count()===1,'Eintrag entfernen und Aufteilung ändern, Vorschau bleibt');
+  const [bd]=await Promise.all([p.waitForEvent('download'),p.locator('[data-act=bandPdf]').tap()]);
+  const pdf=path.join(tmp,'band.pdf');await bd.saveAs(pdf);const pdfText=fs.readFileSync(pdf,'latin1'),v1=(await st()).bands[0].versions[0];
+  ok(pdfText.startsWith('%PDF-1.4')&&/%%EOF\s*$/.test(pdfText)&&/^[\x00-\x7f]*$/.test(pdfText),'Band als PDF: gültiger Rahmen, reiner ASCII-Text');
+  ok(v1&&v1.n===1&&/^[A-Z2-9]{3}$/.test(v1.code)&&pdfText.includes('v1 \\267 ')&&pdfText.includes(v1.code)&&bd.suggestedFilename()==='Wristband-Offense-v1-'+v1.code+'.pdf','Sichern legt Version 1 mit Datum und Prüfcode an, beides steht auf der Karte');
+  const xref=+/startxref\n(\d+)/.exec(pdfText)[1];
+  ok(pdfText.slice(xref,xref+4)==='xref','PDF: Verweis auf die Objekttabelle stimmt');
+  const [bd2]=await Promise.all([p.waitForEvent('download'),p.locator('[data-act=bandPdf]').tap()]);await bd2.delete();
+  ok((await st()).bands[0].versions.length===1,'Unverändert noch einmal sichern legt keine neue Version an');
+  await p.locator('[data-act=bandAdd]').first().tap();
+  const [bd3]=await Promise.all([p.waitForEvent('download'),p.locator('[data-act=bandPdf]').tap()]);await bd3.delete();
+  const vs=(await st()).bands[0].versions;
+  ok(vs.length===2&&vs[1].n===2&&vs[1].code!==vs[0].code&&vs[0].snap.items.length===2,'Geänderter Inhalt ergibt Version 2; Version 1 bleibt eingefroren');
+  await p.locator('[data-act=bandOpen]').first().tap();
+  ok(await body('view')==='play'&&await body('mode')==='play','Eintrag antippen öffnet den Spielzug zum Abspielen');
+  await p.locator('#nav [data-act=draw]').tap();await p.locator('#crumb').tap();await p.locator('[data-act=delOff]').tap();
+  ok((await st()).bands[0].items.length===2&&(await st()).bands[0].versions[1].snap.items.length===3,'Gelöschter Spielzug fällt aus dem Band, nicht aus der gesicherten Version');
+  await p.reload();
+  ok((await st()).bands.length===1&&await p.locator('[data-act=bandSel]').count()===1,'Band übersteht das Neuladen');
+
   /* Kaputter gespeicherter Stand */
   await p.evaluate(()=>localStorage.setItem('ffpb-draft-v1','{"savedAt":9999999999999,"state":{"off":[{"players":[1,2]}],"def":3}}'));
   await p.reload();

@@ -36,6 +36,18 @@ Verteidigung mit Manndeckung, Zonen und Rusher, beides zusammen als Simulation.
 - **Sichern:** „Als Datei sichern“ schreibt das ganze Playbook als JSON. „Datei einlesen“ ersetzt das Playbook; der Stand
   davor bleibt unter `ffpb-draft-v1-vorher` abrufbar.
 
+## Wristbands
+
+- Ein Band ist eine nummerierte Auswahl von Spielzügen (Offense) oder Verteidigungen (Defense), gespeichert im optionalen
+  Feld `bands` des Playbooks. Ältere Stände der App kennen das Feld nicht und lassen es beim Speichern weg.
+- Die Karte wird einmal als Liste von Grundformen in Millimetern beschrieben (`cardPrims`). Daraus entstehen die Vorschau
+  (`primsSvg`) und die Datei (`pdfDoc`), damit beide nicht auseinanderlaufen. Die PDF kommt ohne Bibliothek aus: reiner
+  ASCII-Text, Schrift Helvetica, Maße in echter Größe, A4 mit Kopien, Schnittmarken und einer 50-mm-Kontrollstrecke.
+- Beim Sichern wird der Inhalt eingefroren. Hat er sich seit der letzten Version geändert, entsteht die nächste Version
+  mit Datum und einem dreistelligen Prüfcode aus Inhalt und Aufteilung. Bänder mit gleichem Code sind gleich.
+- Annahmen: Die Fenstermaße (ca. 120 × 63 mm, ca. 100 × 57 mm) sind Richtwerte, keine Herstellerangaben.
+  Höchstens 8 Diagramme pro Karte, weil kleinere Felder am Handgelenk nicht mehr lesbar sind; mehr Einträge ergeben mehrere Karten.
+
 ## Tests
 
     node tests/smoke.js
@@ -47,7 +59,7 @@ wenn eine Erwartung nicht stimmt. Vor jedem Push ausführen.
 
 Voraussetzungen: JDK, Android SDK mit `platforms;android-34` und `build-tools;34.0.0`.
 
-    ANDROID_SDK=/pfad/zum/sdk VERSION_CODE=3 VERSION_NAME=0.3 android/build.sh
+    ANDROID_SDK=/pfad/zum/sdk VERSION_CODE=4 VERSION_NAME=0.4 android/build.sh
 
 Ergebnis: `FlagPlaybook.apk` im Projektordner.
 
