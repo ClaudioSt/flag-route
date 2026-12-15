@@ -11,11 +11,23 @@ Verteidigung mit Manndeckung, Zonen und Rusher, beides zusammen als Simulation.
   - `assets/fonts*` – eingebaute Schriften (Barlow, Barlow Condensed), damit die App ohne Netz läuft.
   - `assets/index.html` wird beim Bauen aus `../index.html` erzeugt und ist nicht eingecheckt.
 
+## Bedienung
+
+- Am Handy gibt es zwei Ansichten: die Übersicht (Kacheln mit Vorschau für Spielzüge und Verteidigungen) und den Spielzug.
+  Am Desktop stehen Übersicht, Feld und Einstellungen nebeneinander.
+- Ein Spielzug hat zwei Modi. Im Zeichenmodus werden Spieler und Routen bearbeitet, im Abspielmodus läuft die Simulation
+  und ein Tipp aufs Feld verschiebt nichts.
+- Unter dem Feld: Verteidigung wechseln (auch während des Abspielens) und ein Zähler für Warnungen. Eine Warnung antippen
+  springt zu dem Zeitpunkt, an dem sie auftritt.
+- Die Android-Zurück-Taste ruft `window.ffBack()` auf: Die Seite schließt ihre oberste Ebene und meldet, ob noch etwas offen war.
+- Geladene und eingelesene Daten laufen durch `normalize()`. Was sich nicht lesen lässt, wird unter dem Speicherschlüssel
+  `ffpb-draft-v1-defekt` abgelegt statt überschrieben.
+
 ## APK bauen
 
 Voraussetzungen: JDK, Android SDK mit `platforms;android-34` und `build-tools;34.0.0`.
 
-    ANDROID_SDK=/pfad/zum/sdk VERSION_CODE=2 VERSION_NAME=0.2 android/build.sh
+    ANDROID_SDK=/pfad/zum/sdk VERSION_CODE=3 VERSION_NAME=0.3 android/build.sh
 
 Ergebnis: `FlagPlaybook.apk` im Projektordner.
 

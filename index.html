@@ -38,7 +38,7 @@ h1 span{color:var(--accent)}
 .grow{flex:1}
 .status{color:var(--muted);font-size:13px}
 .status.dirty{color:var(--warn)}
-main{display:grid;grid-template-columns:230px minmax(0,1fr) 290px;min-height:0}
+main{display:grid;grid-template-columns:250px minmax(0,1fr) 290px;min-height:0}
 aside{background:var(--panel);overflow:auto;padding:14px 14px 24px;display:flex;flex-direction:column;gap:18px;min-width:0}
 aside.left{border-right:1px solid var(--line)}
 aside.right{border-left:1px solid var(--line)}
@@ -88,29 +88,63 @@ textarea{width:100%;height:90px;font:12px/1.3 ui-monospace,monospace;resize:vert
 #bestbar b{position:absolute;top:0;bottom:0;width:2px;background:var(--ink)}
 #nav{display:none}
 .mob{display:none}
+.back,.crumb{display:none}
+.ic{display:none}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.tile{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:4px;border-radius:8px;padding:4px;border:2px solid transparent;font-size:13px;font-weight:500;line-height:1.2;overflow-wrap:anywhere;min-width:0}
+.tile svg{width:100%;aspect-ratio:25/28;border-radius:5px;display:block}
+.tile:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.tile[aria-pressed="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.chips{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.chips select{width:auto;flex:0 1 220px;min-width:0}
+.chips .wchip{color:var(--warn);border-color:var(--warn);margin-left:auto}
+.chips .wchip.on{background:var(--warn);color:var(--panel)}
+#warns{display:flex;flex-direction:column;gap:4px}
+#warns[hidden]{display:none}
+#warns button,#warns span{all:unset;font-size:14px;color:var(--warn);font-weight:500;padding:3px 0}
+#warns button{cursor:pointer;-webkit-tap-highlight-color:transparent;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--warn) 45%,transparent);text-underline-offset:3px}
+body[data-mode="draw"] #btnDraw{display:none}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:76px;z-index:40;background:var(--ink);color:var(--panel);border-radius:10px;padding:8px 12px;display:flex;gap:12px;align-items:center;font-size:14px;width:max-content;max-width:calc(100% - 24px);box-shadow:0 6px 24px rgba(0,0,0,.35)}
+#toast[hidden]{display:none}
+#toast span{flex:1;min-width:0}
+#toast button.b{flex:none}
+#toast button.b{background:transparent;color:var(--panel);border-color:color-mix(in srgb,var(--panel) 50%,transparent)}
 @media (max-width:900px){
   #app{height:100%;height:100dvh}
   main{display:flex;flex-direction:column;min-height:0}
   .center{flex:1;min-height:0;padding:6px 8px;gap:6px}
   .stage{flex-direction:column;gap:6px}
-  svg#field{flex:1;min-height:0;height:auto;width:100%;max-width:none;aspect-ratio:auto;border-radius:0}
+  svg#field{flex:1;min-height:0;height:auto;width:100%;max-width:none;aspect-ratio:auto;border-radius:0;background:var(--field)}
+  #btnDraw{display:none}
   #toolbar{position:static;order:2}
-  header{padding:6px 12px;gap:8px}
-  h1{font-size:19px}
-  .status{order:5;flex-basis:100%;font-size:12px;line-height:1.2}
+  header{padding:6px 10px;gap:8px;flex-wrap:nowrap}
+  h1{font-size:19px;white-space:nowrap}
+  .status{display:none}
+  .tx{display:none}.ic{display:inline}
   button.b,select,input[type=text]{font-size:16px;min-height:42px}
   button.b.sm{font-size:15px;padding:6px 12px}
-  .item{padding:11px 10px}
   input[type=range]{height:32px}
   .transport{gap:6px;flex-wrap:nowrap}
   .transport input[type=range]{min-width:40px}
   .time{font-size:15px;min-width:74px;text-align:right}
-  .notes{font-size:13px;min-height:0}
+  .notes{font-size:13px;line-height:1.25;height:2.5em;min-height:0;overflow:hidden;flex:none}
+  .notes li{display:none}
+  .notes li.main{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  .chips select{flex:1 1 0}
   label.f{grid-template-columns:88px minmax(0,1fr) auto}
+  .tiles{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
   #nav{display:flex;gap:6px;padding:8px;border-top:1px solid var(--line);background:var(--panel);overflow-x:auto}
   #nav button{flex:1;white-space:nowrap}
-  aside.left,aside.right{display:none;position:fixed;left:0;right:0;bottom:0;max-height:66%;z-index:20;border:0;border-top:1px solid var(--line);border-radius:14px 14px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.3);padding:0 16px 24px}
-  body[data-sheet="lists"] aside.left,body[data-sheet="panel"] aside.right{display:flex}
+  body[data-view="home"] .center,body[data-view="home"] #nav,body[data-view="home"] aside.right{display:none}
+  body[data-view="home"] aside.left{flex:1;border:0}
+  body[data-view="play"] aside.left{display:none}
+  body[data-view="play"] h1{display:none}
+  body[data-view="play"] .back{display:inline-block}
+  body[data-view="play"] .crumb{all:unset;display:block;flex:1;min-width:0;cursor:pointer;font:700 20px/1.1 var(--display);letter-spacing:.03em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+  body[data-view="play"] header .grow{display:none}
+  body[data-mode="draw"] .transport,body[data-mode="draw"] #bestbar{display:none}
+  aside.right{display:none;position:fixed;left:0;right:0;bottom:0;max-height:50%;z-index:20;border:0;border-top:1px solid var(--line);border-radius:14px 14px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.3);padding:0 16px 24px}
+  body[data-sheet="panel"] aside.right{display:flex}
   .mob{display:flex;position:sticky;top:0;background:var(--panel);padding:10px 0 6px;justify-content:flex-end;z-index:1}
 }
 </style>
@@ -136,6 +170,23 @@ const $=id=>document.getElementById(id);
 function op(label,x,y,route,extra){return Object.assign({label,x,y,delay:0,speed:6,route:route||[],options:[],play:-1},extra||{});}
 function newPlay(name){return {id:uid(),name:name||"Neuer Spielzug",throw:{to:-1,at:2},players:[
   op("QB",12.5,-5),op("C",12.5,0),op("X",3,0),op("Y",18,-0.5),op("Z",22.5,0)]};}
+const FORMS={
+  spread:["Spread",[[3,0],[18,-.5],[22.5,0]]],
+  twins:["Doppel links",[[3,0],[6.5,-.5],[22.5,0]]],
+  tripsR:["Trips rechts",[[16.5,-.5],[19.5,-.5],[22.5,0]]],
+  tripsL:["Trips links",[[2.5,0],[5.5,-.5],[8.5,-.5]]],
+  bunchR:["Bunch rechts",[[18,-.5],[19.5,0],[21,-.5]]],
+  bunchL:["Bunch links",[[4,-.5],[5.5,0],[7,-.5]]],
+  stack:["Stack rechts",[[3,0],[20,0],[20,-1.5]]]
+};
+function applyForm(play,k){
+  const f=FORMS[k];if(!f)return;
+  play.players.forEach((p,i)=>{
+    if(i>=2){p.x=f[1][i-2][0];p.y=f[1][i-2][1];}
+    const fix=q=>{q.x=clamp(p.x+q.x,.5,24.5)-p.x;q.y=clamp(p.y+q.y,YMIN+.5,YMAX-.5)-p.y;};
+    p.route.forEach(fix);p.options.forEach(o=>o.pts.forEach(fix));
+  });
+}
 function dp(label,x,y,job,o){return Object.assign({label,x,y,job,target:2,zone:{x:x,y:y+2,rx:4,ry:3},delay:0},o||{});}
 const PRESETS={
   man:{name:"Mann + Rusher",mk:()=>[
@@ -167,25 +218,61 @@ function seed(){
   return {v:1,rev:0,off:[a,b],def:d,curOff:a.id,curDef:d[0].id};
 }
 
+/* Prüft fremde oder alte Daten und bringt sie in die erwartete Form. Liefert null, wenn nichts Brauchbares drin ist. */
+const num=(v,d,a,b)=>{v=+v;return isFinite(v)?clamp(v,a,b):d;};
+function normPts(a){return Array.isArray(a)?a.filter(q=>q&&isFinite(+q.x)&&isFinite(+q.y)).map(q=>({x:+q.x,y:+q.y})):[];}
+function normalize(o){
+  if(!o||typeof o!=="object"||!Array.isArray(o.off)||+o.v>1)return null;
+  const ids={},id=v=>{v=String(v||uid());while(ids[v])v=uid();ids[v]=1;return v;};
+  const off=[];
+  o.off.forEach(p=>{
+    if(!p||!Array.isArray(p.players)||p.players.length!==5)return;
+    const base=newPlay(),t=p.throw||{},to=Math.round(+t.to);
+    off.push({id:id(p.id),name:String(p.name||"Spielzug").slice(0,60),
+      throw:{to:to>=1&&to<=4?to:-1,at:num(t.at,2,.5,7.5),mode:t.mode==="stop"?"stop":"run"},
+      players:p.players.map((q,i)=>{
+        q=q||{};const b=base.players[i];
+        const r={label:String(q.label==null?b.label:q.label).slice(0,3),x:num(q.x,b.x,.5,24.5),y:num(q.y,b.y,YMIN+.5,0),
+          delay:num(q.delay,0,0,3),speed:num(q.speed,6,3,8),route:normPts(q.route),options:[],play:-1};
+        if(q.cont)r.cont=true;
+        (Array.isArray(q.options)?q.options:[]).forEach((x,k)=>{
+          const pts=normPts(x&&x.pts);if(!pts.length)return;
+          const n={from:Math.round(num(x.from,0,0,r.route.length)),pts};if(x.cont)n.cont=true;
+          if(+q.play===k)r.play=r.options.length;
+          r.options.push(n);});
+        return r;})});
+  });
+  if(!off.length)return null;
+  const def=[];
+  (Array.isArray(o.def)?o.def:[]).forEach(c=>{
+    if(!c||!Array.isArray(c.players)||c.players.length!==5)return;
+    def.push({id:id(c.id),name:String(c.name||"Verteidigung").slice(0,60),players:c.players.map(q=>{
+      q=q||{};const x=num(q.x,12.5,.5,24.5),y=num(q.y,5,.5,YMAX-.5),z=q.zone||{},tg=Math.round(+q.target);
+      return {label:String(q.label==null?"D":q.label).slice(0,3),x,y,job:["man","zone","blitz"].indexOf(q.job)>=0?q.job:"zone",
+        target:tg>=1&&tg<=4?tg:2,zone:{x:num(z.x,x,0,25),y:num(z.y,y+2,0,YMAX),rx:num(z.rx,4,1.5,12),ry:num(z.ry,3,1.5,8)},delay:num(q.delay,0,0,3)};})});
+  });
+  const has=(a,v)=>a.some(x=>x.id===v);
+  return {v:1,rev:+o.rev||0,off,def,curOff:has(off,o.curOff)?o.curOff:off[0].id,curDef:has(def,o.curDef)?o.curDef:null,showBest:o.showBest!==false};
+}
+
 let state, dirty=false, undo=[], art=null, artReady=false, msg="";
-const ui={sheet:"",side:"off",sel:null,tool:null,optK:-1,branchPending:false,t:0,playing:false,rate:1};
+const ui={view:"home",mode:"draw",warn:false,pick:false,sheet:"",side:"off",sel:null,tool:null,optK:-1,branchPending:false,t:0,playing:false,rate:1};
 let sim=null, drag=null, inputSnap=null, raf=0, last=0;
 
 const curPlay=()=>state.off.find(p=>p.id===state.curOff)||state.off[0];
 const curCall=()=>state.def.find(c=>c.id===state.curDef)||null;
 
 function load(){
-  let emb=null, draft=null;
-  try{emb=JSON.parse($("playbook-data").textContent);}catch(e){}
-  try{draft=JSON.parse(localStorage.getItem(KEY));}catch(e){}
-  if(draft&&draft.state&&draft.savedAt>((emb&&emb.rev)||0)){state=draft.state;dirty=true;}
+  let emb=null, raw=null, draft=null, ds=null;
+  try{emb=normalize(JSON.parse($("playbook-data").textContent));}catch(e){}
+  try{raw=localStorage.getItem(KEY);draft=JSON.parse(raw);ds=draft&&normalize(draft.state);}catch(e){}
+  if(raw&&!ds){try{localStorage.setItem(KEY+"-defekt",raw);}catch(e){}} /* Unlesbares nicht überschreiben, sondern beiseitelegen */
+  if(ds&&draft.savedAt>((emb&&emb.rev)||0)){state=ds;dirty=true;}
   else state=emb||seed();
-  if(!state.off||!state.off.length)state.off=[newPlay()];
-  if(!state.def)state.def=[];
 }
 function saveDraft(){try{localStorage.setItem(KEY,JSON.stringify({savedAt:Date.now(),state}));}catch(e){}}
 function pushUndo(s){undo.push(s||JSON.stringify(state));if(undo.length>80)undo.shift();}
-function changed(panels){inval();dirty=true;saveDraft();if(panels!==false){renderLists();renderPanel();}renderField();renderBar();renderHead();}
+function changed(panels){inval();if(ui.t>0)ui.t=Math.min(ui.t,getSim().dur);dirty=true;saveDraft();if(panels!==false){renderLists();renderPanel();}renderField();renderBar();renderHead();}
 function doUndo(){if(!undo.length)return;state=JSON.parse(undo.pop());stop();endTool(true);ui.sel=null;changed();}
 
 /* ---------- Geometrie und Simulation ---------- */
@@ -479,7 +566,7 @@ function renderField(){
   /* Angriff: Routen */
   O.forEach((p,i)=>{
     const sel=ui.side==="off"&&ui.sel===i,col=COL[i];
-    h+='<g opacity="'+(ui.side==="off"&&ui.sel!=null&&!sel&&t===0?.4:1)+'">';
+    h+='<g opacity="'+(ui.side==="off"&&ui.sel!=null&&!sel&&ui.mode==="draw"?.4:1)+'">';
     const main=[{x:p.x,y:p.y}].concat(p.route.map(q=>abs(p,q)));
     const dimMain=p.play>=0&&p.options[p.play];
     if(main.length>1){
@@ -529,7 +616,7 @@ function renderField(){
   });
 
   /* Griffe */
-  if(t===0&&ui.sel!=null){
+  if(ui.mode==="draw"&&ui.sel!=null){
     if(ui.side==="off"){
       const p=O[ui.sel];
       p.route.forEach((q,k)=>{const a=abs(p,q);h+='<circle data-kind="h" data-r="m" data-i="'+k+'" cx="'+a.x+'" cy="'+(-a.y)+'" r=".42" fill="'+COL[ui.sel]+'" stroke="#2a1d00" stroke-width="1.5" stroke-opacity="0" paint-order="stroke" style="cursor:move"/><circle cx="'+a.x+'" cy="'+(-a.y)+'" r=".42" fill="none" stroke="#2a1d00" stroke-width=".08" pointer-events="none"/>';});
@@ -546,44 +633,77 @@ function renderField(){
 }
 
 /* ---------- Oberfläche ---------- */
+function mini(play,call){
+  let h='<svg viewBox="0 -21 25 28" aria-hidden="true"><rect x="0" y="-21" width="25" height="28" fill="var(--field)"/><line x1="0" x2="25" y1="0" y2="0" stroke="var(--chalk)" stroke-width=".25" opacity=".7"/>';
+  if(call){
+    call.players.forEach(d=>{if(d.job==="zone")h+='<ellipse cx="'+d.zone.x+'" cy="'+(-d.zone.y)+'" rx="'+d.zone.rx+'" ry="'+d.zone.ry+'" fill="var(--def)" fill-opacity=".22"/>';});
+    call.players.forEach(d=>{
+      if(d.job==="blitz")h+='<line x1="'+d.x+'" y1="'+(-d.y)+'" x2="12.5" y2="3.5" stroke="var(--def)" stroke-width=".45"/>';
+      h+='<polygon points="'+(d.x-1.3)+','+(-d.y-1)+' '+(d.x+1.3)+','+(-d.y-1)+' '+d.x+','+(-d.y+1.3)+'" fill="var(--def)"/>';});
+  }
+  if(play){
+    play.players.forEach((p,i)=>{
+      const m=[{x:p.x,y:p.y}].concat(p.route.map(q=>abs(p,q)));
+      p.options.forEach(o=>{if(o.pts.length)h+=poly([m[Math.min(o.from,m.length-1)]].concat(o.pts.map(q=>abs(p,q))),'stroke="'+COL[i]+'" stroke-width=".4" stroke-dasharray=".9 .8"');});
+      if(m.length>1)h+=poly(m,'stroke="'+COL[i]+'" stroke-width=".5"')+arrow(m[m.length-2],m[m.length-1],COL[i],1.6);
+    });
+    play.players.forEach((p,i)=>{h+=i===1?'<rect x="'+(p.x-1)+'" y="'+(-p.y-1)+'" width="2" height="2" fill="'+COL[i]+'"/>':'<circle cx="'+p.x+'" cy="'+(-p.y)+'" r="1.15" fill="'+COL[i]+'"/>';});
+  }
+  return h+'</svg>';
+}
 function shell(){
   $("app").innerHTML=
-  '<header><h1>Flag <span>Playbook</span> 5v5</h1><span class="grow"></span>'+
+  '<header><button class="b back" data-act="home" aria-label="Zur Übersicht">←</button>'+
+  '<h1>Flag <span>Playbook</span> 5v5</h1><button class="crumb" id="crumb" data-act="sheet" data-s="panel" data-top="1" title="Spielzug bearbeiten"></button><span class="grow"></span>'+
   '<span class="status" id="status"></span>'+
-  '<button class="b" data-act="undo" id="btnUndo">Rückgängig</button>'+
+  '<button class="b" data-act="undo" id="btnUndo" aria-label="Rückgängig"><span class="tx">Rückgängig</span><span class="ic" aria-hidden="true">↶</span></button>'+
   '<button class="b pri" data-act="save" id="btnSave">Speichern</button></header>'+
   '<main><aside class="left" id="lists"></aside>'+
   '<div class="center"><div class="stage"><svg id="field" viewBox="0 '+(-YMAX)+' 25 '+(YMAX-YMIN)+'" role="img" aria-label="Spielfeld mit Angriff und Verteidigung"></svg><div id="toolbar" hidden></div></div>'+
+  '<div class="chips" id="chips"></div><div id="warns" hidden></div>'+
   '<div class="transport"><button class="b pri" data-act="play" id="btnPlay">Abspielen</button>'+
-  '<button class="b" data-act="reset">Zum Snap</button>'+
+  '<button class="b" data-act="draw" id="btnDraw">Zeichnen</button>'+
   '<input type="range" id="scrub" min="0" max="1" step="0.01" value="0" aria-label="Zeitpunkt">'+
   '<span class="time" id="time"></span>'+
   '<select id="rate" aria-label="Abspieltempo" style="width:auto"><option value="1">1×</option><option value="0.5">0,5×</option><option value="0.25">0,25×</option></select></div>'+
   '<div id="bestbar" hidden title="Beste Anspielstation im Zeitverlauf"></div><ul class="notes" id="notes"></ul></div>'+
-  '<aside class="right" id="panel"></aside><nav id="nav" aria-label="Werkzeuge"></nav></main>';
+  '<aside class="right" id="panel"></aside><nav id="nav" aria-label="Werkzeuge"></nav></main><div id="toast" role="status" hidden></div>';
+}
+let toastT=0, shown="";
+function toast(text,un){
+  const el=$("toast");
+  el.innerHTML='<span>'+esc(text)+'</span>'+(un?'<button class="b sm" data-act="undo">Rückgängig</button>':'');
+  el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{el.hidden=true;},un?7000:3500);
 }
 function renderHead(){
   const st=$("status");
-  if(APP){st.textContent=msg||"Playbook ist auf diesem Gerät gespeichert";st.className="status";$("btnUndo").disabled=!undo.length;$("btnSave").hidden=true;return;}
+  $("crumb").textContent=curPlay().name;
+  $("btnUndo").disabled=!undo.length;
+  if(msg&&msg!==shown&&mob())toast(msg);
+  shown=msg;
+  if(APP){st.textContent=msg||"Playbook ist auf diesem Gerät gespeichert";st.className="status";$("btnSave").hidden=true;return;}
   st.textContent=msg||(dirty?(artReady&&!art?"Dauerhaftes Speichern ist in dieser Ansicht nicht möglich. Änderungen bleiben in diesem Browser.":"Ungespeicherte Änderungen, bisher nur in diesem Browser"):"Alles gespeichert");
   st.className="status"+(dirty?" dirty":"");
-  $("btnUndo").disabled=!undo.length;
   const b=$("btnSave");
   b.disabled=!art||!dirty;
   b.title=artReady&&!art?"In dieser Ansicht lässt sich nicht dauerhaft speichern. Änderungen bleiben in diesem Browser.":"";
 }
 function renderLists(){
-  const call=curCall();
-  let h='<div class="mob"><button class="b sm pri" data-act="sheet" data-s="">Schließen</button></div><section><h2><i style="background:var(--off)"></i>Angriff</h2><div class="list">';
-  state.off.forEach(p=>{h+='<button class="item" data-act="selOff" data-id="'+p.id+'" aria-pressed="'+(p.id===curPlay().id)+'">'+esc(p.name)+'</button>';});
-  h+='</div><div class="row"><button class="b sm" data-act="newOff">Neu</button><button class="b sm" data-act="dupOff">Duplizieren</button><button class="b sm" data-act="delOff">Löschen</button></div></section>';
-  h+='<section><h2><i style="background:var(--def)"></i>Verteidigung</h2><div class="list">';
-  h+='<button class="item" data-act="selDef" data-id="" aria-pressed="'+(!call)+'">Ohne Verteidigung</button>';
-  state.def.forEach(c=>{h+='<button class="item" data-act="selDef" data-id="'+c.id+'" aria-pressed="'+(!!call&&c.id===call.id)+'">'+esc(c.name)+'</button>';});
-  h+='</div><div class="row"><select id="preset" aria-label="Vorlage für neue Verteidigung" style="flex:1">';
+  if(mob()&&ui.view!=="home"){$("lists").innerHTML="";return;} /* am Handy nur zeichnen, wenn die Übersicht zu sehen ist */
+  const play=curPlay(),call=curCall();
+  let h='<section><h2><i style="background:var(--off)"></i>Angriff</h2><div class="tiles">';
+  state.off.forEach(p=>{h+='<button class="tile" data-act="selOff" data-id="'+p.id+'" aria-pressed="'+(p.id===play.id)+'">'+mini(p,null)+'<span>'+esc(p.name)+'</span></button>';});
+  h+='</div><div class="row"><button class="b sm'+(ui.pick?" on":"")+'" data-act="pick" aria-expanded="'+ui.pick+'">Neuer Spielzug</button></div>';
+  if(ui.pick){
+    h+='<p class="hint">Mit welcher Formation?</p><div class="tiles">';
+    Object.keys(FORMS).forEach(k=>{const f=newPlay();applyForm(f,k);h+='<button class="tile" data-act="newOff" data-k="'+k+'">'+mini(f,null)+'<span>'+FORMS[k][0]+'</span></button>';});
+    h+='</div>';
+  }
+  h+='</section><section><h2><i style="background:var(--def)"></i>Verteidigung</h2><div class="tiles">';
+  state.def.forEach(c=>{h+='<button class="tile" data-act="selDef" data-id="'+c.id+'" aria-pressed="'+(!!call&&c.id===call.id)+'">'+mini(null,c)+'<span>'+esc(c.name)+'</span></button>';});
+  h+='</div><p class="hint">Neue Verteidigung aus Vorlage:</p><div class="row"><select id="preset" aria-label="Vorlage für neue Verteidigung" style="flex:1">';
   Object.keys(PRESETS).forEach(k=>{h+='<option value="'+k+'">'+PRESETS[k].name+'</option>';});
-  h+='</select><button class="b sm" data-act="newDef">Neu</button></div>';
-  h+='<div class="row"><button class="b sm" data-act="dupDef"'+(call?"":" disabled")+'>Duplizieren</button><button class="b sm" data-act="delDef"'+(call?"":" disabled")+'>Löschen</button></div></section>';
+  h+='</select><button class="b sm" data-act="newDef">Anlegen</button></div></section>';
   h+='<section><details><summary>Playbook als Text sichern oder einlesen</summary><div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">'+
      '<textarea id="io" aria-label="Playbook als JSON"></textarea><div class="row"><button class="b sm" data-act="export">Text erzeugen und kopieren</button><button class="b sm" data-act="import">Einlesen</button></div></div></details></section>';
   $("lists").innerHTML=h;
@@ -608,9 +728,9 @@ function renderPanel(){
     h+='<div class="row"><button class="b sm'+(ui.tool==="route"?" on":"")+'" data-act="toolRoute">'+(ui.tool==="route"?"Fertig":"Route zeichnen")+'</button>'+
        '<button class="b sm'+(ui.tool==="opt"?" on":"")+'" data-act="toolOpt">'+(ui.tool==="opt"?"Fertig":"Option hinzufügen")+'</button></div>'+
        '<div class="row"><button class="b sm" data-act="popPt">Letzten Punkt entfernen</button><button class="b sm" data-act="clrRoute">Route löschen</button></div>';
-    if(ui.tool==="route")h+='<p class="hint act">Klicke ins Feld, um Wegpunkte anzuhängen. Enter oder Doppelklick beendet.</p>';
-    else if(ui.tool==="opt"&&ui.branchPending)h+='<p class="hint act">Klicke auf den Spieler oder einen Punkt der Hauptroute. Dort zweigt die Option ab.</p>';
-    else if(ui.tool==="opt")h+='<p class="hint act">Klicke ins Feld, um die gestrichelte Option zu zeichnen. Enter beendet.</p>';
+    if(ui.tool==="route")h+='<p class="hint act">Tippe ins Feld, um Wegpunkte anzuhängen. Enter oder Doppelklick beendet.</p>';
+    else if(ui.tool==="opt"&&ui.branchPending)h+='<p class="hint act">Tippe auf den Spieler oder einen Punkt der Hauptroute. Dort zweigt die Option ab.</p>';
+    else if(ui.tool==="opt")h+='<p class="hint act">Tippe ins Feld, um die gestrichelte Option zu zeichnen. Enter beendet.</p>';
     else h+='<p class="hint">Spieler und Wegpunkte lassen sich direkt im Feld ziehen.</p>';
     h+=rng("pDelay","Delay",p.delay,0,3,0.1,"s")+rng("pSpeed","Tempo",p.speed,3,8,0.5,"yd/s");
     h+='<label class="f"><span>Am Routenende</span><select id="f-pCont" data-f="pCont"><option value="0">anhalten</option><option value="1"'+(p.cont?" selected":"")+'>weiterlaufen bis zur Auslinie</option></select><i></i></label>';
@@ -631,7 +751,7 @@ function renderPanel(){
     if(d.job==="blitz")h+=rng("dDelay","Delay",d.delay,0,3,0.1,"s")+'<p class="hint">Rusher müssen beim Snap mindestens 7 Yards hinter der Line of Scrimmage stehen.</p>';
     h+='</section>';
   }else{
-    h+='<section><p class="hint">Klicke einen Spieler im Feld an, um seine Route oder Aufgabe zu bearbeiten.</p></section>';
+    h+='<section><p class="hint">Tippe einen Spieler im Feld an, um seine Route oder Aufgabe zu bearbeiten.</p></section>';
   }
   h+='<section><h2><i style="background:var(--off)"></i>Spielzug</h2>';
   h+='<label class="f"><span>Name</span><input type="text" id="f-playName" data-f="playName" value="'+esc(play.name)+'"><i></i></label>';
@@ -640,10 +760,13 @@ function renderPanel(){
   if(play.throw.mode==="stop")h+='<p class="hint">Der Wurfzeitpunkt richtet sich nach der Route: Der Ball kommt an, sobald der Receiver am Routenende steht.</p>';
   else h+=rng("throwAt","Wurf nach",play.throw.at,0.5,7.5,0.1,"s");
   h+='<label class="f"><span>Beste Station</span><span><input type="checkbox" id="f-showBest" data-f="showBest"'+(state.showBest!==false?" checked":"")+'> im Feld hervorheben</span><i></i></label>';
-  h+='<div class="row">'+(state.showBest!==false&&call?'<button class="b sm" data-act="useBest">Beste Station als Wurf übernehmen</button>':'')+'<button class="b sm" data-act="mirror">Spielzug spiegeln</button></div></section>';
+  h+='<div class="row">'+(state.showBest!==false&&call?'<button class="b sm" data-act="useBest">Beste Station als Wurf übernehmen</button>':'')+'<button class="b sm" data-act="mirror">Spielzug spiegeln</button></div>';
+  h+='<label class="f"><span>Formation</span><select id="f-pForm" data-f="pForm"><option value="">ändern auf …</option>'+Object.keys(FORMS).map(k=>'<option value="'+k+'">'+FORMS[k][0]+'</option>').join("")+'</select><i></i></label>';
+  h+='<div class="row"><button class="b sm" data-act="dupOff">Duplizieren</button><button class="b sm" data-act="delOff">Spielzug löschen</button></div></section>';
   if(call){
     h+='<section><h2><i style="background:var(--def)"></i>Verteidigung</h2>';
-    h+='<label class="f"><span>Name</span><input type="text" id="f-callName" data-f="callName" value="'+esc(call.name)+'"><i></i></label></section>';
+    h+='<label class="f"><span>Name</span><input type="text" id="f-callName" data-f="callName" value="'+esc(call.name)+'"><i></i></label>';
+    h+='<div class="row"><button class="b sm" data-act="dupDef">Duplizieren</button><button class="b sm" data-act="delDef">Verteidigung löschen</button></div></section>';
   }
   $("panel").innerHTML=h;
   const tb=$("toolbar");
@@ -652,47 +775,67 @@ function renderPanel(){
     tb.innerHTML='<span>'+txt+'</span><button class="b sm" data-act="popPt">Punkt zurück</button><button class="b sm pri" data-act="'+(ui.tool==="route"?"toolRoute":"toolOpt")+'">Fertig</button>';
     tb.hidden=false;
   }else{tb.hidden=true;tb.innerHTML="";}
-  let n='<button class="b" data-act="sheet" data-s="lists">Playbook</button>';
-  if(ui.sel!=null&&ui.side==="off"){
-    n+='<button class="b'+(ui.tool==="route"?" on":"")+'" data-act="toolRoute">Route</button><button class="b'+(ui.tool==="opt"?" on":"")+'" data-act="toolOpt">Option</button>'+
-       '<button class="b" data-act="sheet" data-s="panel">Spieler '+esc(play.players[ui.sel].label)+'</button>';
-  }else if(ui.sel!=null&&call&&call.players[ui.sel]){
-    n+='<button class="b" data-act="sheet" data-s="panel">Verteidiger '+esc(call.players[ui.sel].label)+'</button>';
-  }else n+='<button class="b" data-act="sheet" data-s="panel">Spielzug</button>';
+  let n="";
+  const who=ui.sel!=null&&ui.side==="off"?"Spieler "+esc(play.players[ui.sel].label):ui.sel!=null&&call&&call.players[ui.sel]?"Verteidiger "+esc(call.players[ui.sel].label):"";
+  if(ui.mode==="play"){
+    n='<button class="b" data-act="draw">Zeichnen</button><button class="b" data-act="sheet" data-s="panel" data-top="1">Wurf und Spielzug</button>';
+  }else{
+    if(ui.sel!=null&&ui.side==="off")n+='<button class="b'+(ui.tool==="route"?" on":"")+'" data-act="toolRoute">Route</button><button class="b'+(ui.tool==="opt"?" on":"")+'" data-act="toolOpt">Option</button>';
+    n+='<button class="b" data-act="sheet" data-s="panel">'+(who||"Spielzug")+'</button><button class="b pri" data-act="play">Abspielen</button>';
+  }
   $("nav").innerHTML=n;
 }
-function setSheet(v){ui.sheet=v||"";document.body.dataset.sheet=ui.sheet;}
+function setSheet(v,top){
+  ui.sheet=v||"";document.body.dataset.sheet=ui.sheet;
+  if(ui.sheet==="panel"){const el=$("panel"),sec=top&&el.querySelector("#f-playName");el.scrollTop=0;if(sec)el.scrollTop=Math.max(0,sec.closest("section").offsetTop-72);}
+}
+function setMode(m){if(ui.mode===m)return;ui.mode=m;document.body.dataset.mode=m;renderPanel();}
+/* Alles unter dem Feld, was sich nicht mit der Zeit ändert */
 function renderBar(){
   const s=getSim(),play=curPlay(),call=curCall();
-  const sc=$("scrub");sc.max=s.dur.toFixed(2);sc.value=ui.t;
-  $("time").textContent=f1(ui.t)+" / "+f1(s.dur)+" s";
-  $("btnPlay").textContent=ui.playing?"Pause":"Abspielen";
-  const n=[];
+  const n=[],w=[];
   if(s.th){
     const r=play.players[s.th.rcv];
     let a="Wurf nach "+f1(s.th.tr)+" s auf "+r.label+", Fang "+(s.th.stand?"im Stand":"im Lauf")+" nach "+f1(s.th.tc)+" s, "+f1(Math.max(0,s.th.to.y))+" yd tief.";
     if(s.sep!==null)a+=" Nächster Verteidiger beim Fang: "+f1(s.sep)+" yd.";
-    n.push(["",a]);
-    if(play.throw.mode!=="stop"&&s.th.stand&&s.th.wait>0.3)n.push(["w",r.label+" steht beim Fang schon "+f1(s.th.wait)+" s am Routenende. Früher werfen oder den Fang auf „im Stand“ stellen."]);
-    if(play.throw.mode==="stop"&&s.th.wait>0.3)n.push(["w","Der Ball kann nicht rechtzeitig ankommen, "+r.label+" wartet "+f1(s.th.wait)+" s. Die Route ist dafür zu kurz."]);
-    if(s.th.tr>7)n.push(["w","Der Wurf kommt nach mehr als 7 Sekunden, die Passuhr ist abgelaufen."]);
-  }else n.push(["","Kein Wurf festgelegt. Rechts unter Spielzug lässt sich ein Ziel wählen."]);
+    n.push(a);
+    if(play.throw.mode!=="stop"&&s.th.stand&&s.th.wait>0.3)w.push([r.label+" steht beim Fang schon "+f1(s.th.wait)+" s am Routenende. Früher werfen oder den Fang auf „im Stand“ stellen.",s.th.tc]);
+    if(play.throw.mode==="stop"&&s.th.wait>0.3)w.push(["Der Ball kann nicht rechtzeitig ankommen, "+r.label+" wartet "+f1(s.th.wait)+" s. Die Route ist dafür zu kurz.",s.th.tc]);
+    if(s.th.tr>7)w.push(["Der Wurf kommt nach mehr als 7 Sekunden, die Passuhr ist abgelaufen.",null]);
+  }else n.push("Kein Wurf festgelegt. Unter „Spielzug“ lässt sich ein Ziel wählen.");
   if(s.best){const b=s.best,bp=play.players[b.j];
-    const cb=bestAt(s,ui.t);
-    if(ui.t>0&&cb)n.push(["","Bei einem Wurf jetzt am besten: "+play.players[cb.j].label+" ("+f1(cb.free)+" s Vorsprung vor dem ersten Verteidiger)."]);
-    n.push(["","Beste Anspielstation insgesamt: "+bp.label+". Wurf nach "+f1(b.tr)+" s, Fang "+f1(Math.max(0,b.y))+" yd tief. Der erste Verteidiger braucht danach "+(b.free>=5?"über 5":f1(b.free))+" s bis zu "+bp.label+"."]);}
-  if(s.sackAt!==null)n.push(["w","Der Rusher ist nach "+f1(s.sackAt)+" s am Quarterback"+(s.th?", also vor dem Wurf.":".")]);
-  s.clash.forEach(c=>n.push(["w",play.players[c.j].label+" steht dem Rusher "+call.players[c.i].label+" nach "+f1(c.t)+" s im Weg. Der Rusher hat Vorrang, "+play.players[c.j].label+" muss ausweichen."]));
-  s.own.forEach(c=>n.push(["w",play.players[c.a].label+" und "+play.players[c.b].label+(c.t<0.05?" stehen beim Snap aufeinander.":" laufen nach "+f1(c.t)+" s ineinander. Eine der beiden Routen etwas versetzen.")]));
-  if(call)call.players.forEach(d=>{if(d.job==="blitz"&&d.y<7)n.push(["w",d.label+" rusht aus "+f1(d.y)+" yd. Erlaubt ist das erst ab 7 yd."]);});
+    n.push("Beste Anspielstation insgesamt: "+bp.label+". Wurf nach "+f1(b.tr)+" s, Fang "+f1(Math.max(0,b.y))+" yd tief. Der erste Verteidiger braucht danach "+(b.free>=5?"über 5":f1(b.free))+" s bis zu "+bp.label+".");}
+  if(s.sackAt!==null)w.push(["Der Rusher ist nach "+f1(s.sackAt)+" s am Quarterback"+(s.th?", also vor dem Wurf.":"."),s.sackAt]);
+  s.clash.forEach(c=>w.push([play.players[c.j].label+" steht dem Rusher "+call.players[c.i].label+" nach "+f1(c.t)+" s im Weg. Der Rusher hat Vorrang, "+play.players[c.j].label+" muss ausweichen.",c.t]));
+  s.own.forEach(c=>w.push([play.players[c.a].label+" und "+play.players[c.b].label+(c.t<0.05?" stehen beim Snap aufeinander.":" laufen nach "+f1(c.t)+" s ineinander. Eine der beiden Routen etwas versetzen."),c.t]));
+  if(call)call.players.forEach(d=>{if(d.job==="blitz"&&d.y<7)w.push([d.label+" rusht aus "+f1(d.y)+" yd. Erlaubt ist das erst ab 7 yd.",null]);});
+  if(!w.length)ui.warn=false;
+  let c='<button class="b sm" data-act="defStep" data-d="-1" aria-label="Vorherige Verteidigung">‹</button><select id="defSel" aria-label="Verteidigung"><option value="">Ohne Verteidigung</option>'+
+    state.def.map(d=>'<option value="'+d.id+'"'+(call&&call.id===d.id?" selected":"")+'>'+esc(d.name)+'</option>').join("")+
+    '</select><button class="b sm" data-act="defStep" data-d="1" aria-label="Nächste Verteidigung">›</button>';
+  if(w.length)c+='<button class="b sm wchip'+(ui.warn?" on":"")+'" data-act="warn" aria-expanded="'+ui.warn+'">'+w.length+(w.length===1?" Warnung":" Warnungen")+'</button>';
+  $("chips").innerHTML=c;
+  const we=$("warns");we.hidden=!ui.warn;
+  we.innerHTML=ui.warn?w.map(a=>a[1]===null?'<span>'+esc(a[0])+'</span>':'<button data-act="jump" data-t="'+a[1].toFixed(2)+'">'+esc(a[0])+'</button>').join(""):"";
   let bb="";
   if(s.best&&s.best.byT.length){const T=s.best.byT;let i=0;
     while(i<T.length){let k=i;while(k+1<T.length&&T[k+1].j===T[i].j)k++;
       const a=T[i].tr-0.05,e=Math.min(s.dur,T[k].tr+0.05);
       bb+='<i style="left:'+(a/s.dur*100).toFixed(2)+'%;width:'+((e-a)/s.dur*100).toFixed(2)+'%;background:'+COL[T[i].j]+'">'+esc(play.players[T[i].j].label)+'</i>';i=k+1;}
-    bb+='<b style="left:'+(ui.t/s.dur*100).toFixed(2)+'%"></b>';}
+    bb+='<b id="bbm"></b>';}
   const be=$("bestbar");be.innerHTML=bb;be.hidden=!bb;
-  $("notes").innerHTML=n.map(a=>'<li class="'+a[0]+'">'+esc(a[1])+'</li>').join("");
+  $("notes").innerHTML='<li id="nowbest" hidden></li>'+n.map((a,i)=>'<li'+(i?'':' id="note0"')+'>'+esc(a)+'</li>').join("");
+  renderTime();
+}
+/* Was sich beim Abspielen in jedem Bild ändert */
+function renderTime(){
+  const s=getSim(),sc=$("scrub");sc.max=s.dur.toFixed(2);sc.value=ui.t;
+  $("time").textContent=f1(ui.t)+" / "+f1(s.dur)+" s";
+  $("btnPlay").textContent=ui.playing?"Pause":"Abspielen";
+  const m=$("bbm");if(m)m.style.left=(ui.t/s.dur*100).toFixed(2)+"%";
+  const cb=ui.t>0?bestAt(s,ui.t):null,nb=$("nowbest"),n0=$("note0");
+  if(cb){const txt="Bei einem Wurf jetzt am besten: "+curPlay().players[cb.j].label+" ("+f1(cb.free)+" s Vorsprung vor dem ersten Verteidiger).";if(nb.textContent!==txt)nb.textContent=txt;}
+  nb.hidden=!cb;nb.className=cb?"main":"";n0.className=cb?"":"main";
 }
 function renderAll(){renderLists();renderPanel();renderField();renderBar();renderHead();}
 
@@ -701,16 +844,51 @@ function tick(now){
   if(!ui.playing)return;
   const s=getSim();ui.t+=Math.min(0.1,(now-last)/1000)*ui.rate;last=now;
   if(ui.t>=s.dur){ui.t=s.dur;ui.playing=false;}
-  renderField();renderBar();
+  renderField();renderTime();
   if(ui.playing)raf=requestAnimationFrame(tick);
 }
 function playPause(){
-  if(ui.playing){ui.playing=false;renderBar();return;}
-  endTool();
+  if(ui.playing){ui.playing=false;renderTime();return;}
+  endTool(true);setSheet("");
+  if(ui.mode!=="play"){setMode("play");renderField();}
   if(ui.t>=getSim().dur-0.01)ui.t=0;
-  ui.playing=true;last=performance.now();raf=requestAnimationFrame(tick);renderBar();
+  ui.playing=true;last=performance.now();raf=requestAnimationFrame(tick);renderTime();
 }
-function stop(){ui.playing=false;ui.t=0;}
+/* Zurück zum Snap und in den Zeichenmodus. Wer das aufruft, zeichnet danach neu. */
+function stop(){ui.playing=false;ui.t=0;if(ui.mode!=="draw"){ui.mode="draw";document.body.dataset.mode="draw";}}
+
+/* ---------- Ansichten (am Handy: Übersicht und Spielzug) ---------- */
+const mq=window.matchMedia("(max-width:900px)"),mob=()=>mq.matches;
+let pushed=false;
+function setView(v){ui.view=v;document.body.dataset.view=v;}
+function openPlay(){
+  if(!mob()||ui.view==="play")return;
+  setView("play");ui.pick=false;
+  if(location.hash!=="#spielzug"){try{location.hash="spielzug";pushed=true;}catch(e){}}
+}
+function goHome(){
+  endTool(true);stop();setSheet("");ui.warn=false;setView("home");
+  if(pushed){pushed=false;try{history.back();}catch(e){}}
+  renderAll();
+}
+function onHash(){
+  if(!mob())return;
+  const v=location.hash==="#spielzug"?"play":"home";
+  pushed=v==="play";
+  if(v===ui.view)return;
+  if(v==="home"){endTool(true);stop();setSheet("");}
+  setView(v);renderAll();
+}
+/* Zurück-Taste (Android): schließt die oberste Ebene; false heißt, es gibt nichts mehr zu schließen */
+window.ffBack=function(){
+  if(ui.sheet){setSheet("");return true;}
+  if(ui.tool){endTool();return true;}
+  if(ui.warn){ui.warn=false;renderBar();return true;}
+  if(ui.pick){ui.pick=false;renderLists();return true;}
+  if(!mob()||ui.view!=="play")return false;
+  if(ui.mode==="play"){stop();renderAll();return true;}
+  goHome();return true;
+};
 
 /* ---------- Werkzeuge ---------- */
 function endTool(silent){
@@ -728,8 +906,11 @@ function hit(e){let el=e.target;while(el&&el!==e.currentTarget){if(el.dataset&&e
 function onDown(e){
   if(e.button)return;
   const el=hit(e),f=fieldPt(e),play=curPlay(),call=curCall(),kind=el&&el.dataset.kind;
-  if(ui.t!==0||ui.playing){stop();renderBar();}
   if(ui.sheet)setSheet("");
+  if(ui.mode==="play"){ /* beim Abspielen nur auswählen, nichts verschieben */
+    if(kind==="p"){ui.side=el.dataset.side;ui.sel=+el.dataset.i;renderPanel();renderField();}
+    return;
+  }
   if(ui.tool&&ui.side==="off"&&ui.sel!=null){
     const p=play.players[ui.sel];
     if(ui.tool==="opt"&&ui.branchPending){
@@ -749,9 +930,10 @@ function onDown(e){
   const before=JSON.stringify(state);
   if(kind==="p"){
     const side=el.dataset.side,i=+el.dataset.i;
-    if(ui.side!==side||ui.sel!==i){ui.side=side;ui.sel=i;renderPanel();}
+    const again=ui.side===side&&ui.sel===i;
+    if(!again){ui.side=side;ui.sel=i;renderPanel();}
     const pl=side==="off"?play.players[i]:call.players[i];
-    drag={kind,side,pl,dx:pl.x-f.x,dy:pl.y-f.y,before,moved:false};
+    drag={kind,side,pl,dx:pl.x-f.x,dy:pl.y-f.y,before,moved:false,again};
   }else if(kind==="h"){
     const p=play.players[ui.sel],arr=el.dataset.r==="m"?p.route:p.options[+el.dataset.o].pts;
     drag={kind,p,pt:arr[+el.dataset.i],before,moved:false};
@@ -778,6 +960,7 @@ function onMove(e){
 function onUp(){
   if(!drag)return;
   if(drag.moved){pushUndo(drag.before);dirty=true;saveDraft();renderHead();}
+  else if(drag.again&&mob())setSheet("panel"); /* gewählten Spieler erneut antippen: Einstellungen */
   drag=null;
 }
 
@@ -806,45 +989,53 @@ function onField(el){
   else if(f==="dRx"&&d)d.zone.rx=+v/2;
   else if(f==="dRy"&&d)d.zone.ry=+v/2;
   else if(f==="dDelay"&&d)d.delay=+v;
+  else if(f==="pForm"){if(!v)return;stop();endTool(true);applyForm(play,v);panels=true;}
   if(el.type==="range"){const o=el.parentElement.querySelector("output");if(o)o.textContent=f1(+v)+" "+el.dataset.u;}
-  stop();inval();dirty=true;saveDraft();
+  ui.playing=false;inval();if(ui.t>0)ui.t=Math.min(ui.t,getSim().dur);dirty=true;saveDraft();
   if(panels)renderPanel();
   renderField();renderBar();renderHead();
 }
+function setDef(id){endTool(true);if(ui.side==="def")ui.sel=null;state.curDef=id||null;changed();}
 function clone(o,name){const c=JSON.parse(JSON.stringify(o));c.id=uid();c.name=name;return c;}
 function act(a,el){
   const play=curPlay(),call=curCall(),p=ui.side==="off"&&ui.sel!=null?play.players[ui.sel]:null;
-  msg="";
-  if(a==="sheet"){setSheet(ui.sheet===el.dataset.s?"":el.dataset.s);return;}
-  if(["play","selOff","selDef","newOff","newDef","dupOff","dupDef","toolRoute","toolOpt","mirror","useBest"].indexOf(a)>=0)setSheet("");
+  msg="";$("toast").hidden=true;
+  if(a==="sheet"){setSheet(ui.sheet===el.dataset.s?"":el.dataset.s,el.dataset.top);return;}
+  if(["play","draw","home","jump","selOff","selDef","newOff","newDef","dupOff","dupDef","delOff","delDef","toolRoute","toolOpt","mirror","useBest"].indexOf(a)>=0)setSheet("");
   switch(a){
     case "play":playPause();return;
-    case "reset":stop();renderField();renderBar();return;
+    case "draw":stop();renderAll();return;
+    case "home":goHome();return;
+    case "pick":ui.pick=!ui.pick;renderLists();return;
+    case "warn":ui.warn=!ui.warn;renderBar();return;
+    case "jump":ui.playing=false;endTool(true);ui.warn=false;setMode("play");ui.t=clamp(+el.dataset.t,0,getSim().dur);renderField();renderBar();return;
+    case "defStep":{const ids=[null].concat(state.def.map(x=>x.id)),i=ids.indexOf(call?call.id:null);setDef(ids[(i+(+el.dataset.d)+ids.length)%ids.length]);return;}
     case "undo":doUndo();return;
     case "save":save();return;
-    case "selOff":endTool(true);stop();ui.sel=null;state.curOff=el.dataset.id;changed();return;
-    case "selDef":endTool(true);stop();if(ui.side==="def")ui.sel=null;state.curDef=el.dataset.id||null;changed();return;
-    case "newOff":{pushUndo();endTool(true);stop();const n=newPlay();state.off.push(n);state.curOff=n.id;ui.sel=null;changed();return;}
-    case "dupOff":{pushUndo();endTool(true);const n=clone(play,play.name+" Kopie");state.off.push(n);state.curOff=n.id;changed();return;}
-    case "delOff":{if(state.off.length<2){msg="Der letzte Spielzug bleibt erhalten.";renderHead();return;}
-      pushUndo();endTool(true);stop();state.off=state.off.filter(x=>x!==play);state.curOff=state.off[0].id;ui.sel=null;changed();return;}
-    case "newDef":{pushUndo();stop();const n=newCall($("preset").value);state.def.push(n);state.curDef=n.id;if(ui.side==="def")ui.sel=null;changed();return;}
-    case "dupDef":{if(!call)return;pushUndo();const n=clone(call,call.name+" Kopie");state.def.push(n);state.curDef=n.id;changed();return;}
-    case "delDef":{if(!call)return;pushUndo();stop();state.def=state.def.filter(x=>x!==call);state.curDef=null;if(ui.side==="def")ui.sel=null;changed();return;}
-    case "useBest":{const b=getSim().best;if(!b)return;pushUndo();stop();play.throw={to:b.j,at:Math.round(b.tr*10)/10,mode:"run"};changed();return;}
+    case "selOff":endTool(true);stop();ui.sel=null;openPlay();if(state.curOff===el.dataset.id){renderAll();return;}state.curOff=el.dataset.id;changed();return;
+    case "selDef":stop();openPlay();setDef(el.dataset.id);return;
+    case "newOff":{pushUndo();endTool(true);stop();const n=newPlay();applyForm(n,el.dataset.k);state.off.push(n);state.curOff=n.id;ui.sel=null;ui.pick=false;openPlay();changed();return;}
+    case "dupOff":{pushUndo();endTool(true);stop();const n=clone(play,play.name+" Kopie");state.off.push(n);state.curOff=n.id;changed();toast("Kopie angelegt: "+n.name);return;}
+    case "delOff":{if(state.off.length<2){msg="Der letzte Spielzug bleibt erhalten.";renderHead();if(!mob())return;toast(msg);return;}
+      pushUndo();endTool(true);stop();state.off=state.off.filter(x=>x!==play);state.curOff=state.off[0].id;ui.sel=null;
+      if(mob()&&ui.view==="play")goHome();changed();toast("Spielzug „"+play.name+"“ gelöscht.",true);return;}
+    case "newDef":{pushUndo();stop();const n=newCall($("preset").value);state.def.push(n);state.curDef=n.id;if(ui.side==="def")ui.sel=null;openPlay();changed();return;}
+    case "dupDef":{if(!call)return;pushUndo();const n=clone(call,call.name+" Kopie");state.def.push(n);state.curDef=n.id;changed();toast("Kopie angelegt: "+n.name);return;}
+    case "delDef":{if(!call)return;pushUndo();stop();state.def=state.def.filter(x=>x!==call);state.curDef=null;if(ui.side==="def")ui.sel=null;changed();toast("Verteidigung „"+call.name+"“ gelöscht.",true);return;}
+    case "useBest":{const b=getSim().best;if(!b)return;pushUndo();ui.playing=false;play.throw={to:b.j,at:Math.round(b.tr*10)/10,mode:"run"};changed();return;}
     case "mirror":{pushUndo();stop();play.players.forEach(q=>{q.x=FW-q.x;q.route.forEach(r=>r.x=-r.x);q.options.forEach(o=>o.pts.forEach(r=>r.x=-r.x));});changed();return;}
     case "toolRoute":if(!p)return;if(ui.tool==="route"){endTool();return;}endTool(true);stop();ui.tool="route";renderPanel();renderField();renderBar();return;
     case "toolOpt":if(!p)return;if(ui.tool==="opt"){endTool();return;}endTool(true);stop();ui.tool="opt";ui.branchPending=true;renderPanel();renderField();renderBar();return;
     case "popPt":{if(!p)return;const arr=ui.tool==="opt"&&!ui.branchPending?p.options[ui.optK].pts:p.route;if(!arr.length)return;pushUndo();arr.pop();changed();return;}
-    case "clrRoute":if(!p)return;pushUndo();endTool(true);p.route=[];p.options=[];p.play=-1;changed();return;
-    case "delOpt":{if(!p)return;pushUndo();endTool(true);const k=+el.dataset.k;p.options.splice(k,1);if(p.play===k)p.play=-1;else if(p.play>k)p.play--;changed();return;}
+    case "clrRoute":if(!p)return;pushUndo();endTool(true);stop();p.route=[];p.options=[];p.play=-1;changed();toast("Route von "+p.label+" gelöscht.",true);return;
+    case "delOpt":{if(!p)return;pushUndo();endTool(true);const k=+el.dataset.k;p.options.splice(k,1);if(p.play===k)p.play=-1;else if(p.play>k)p.play--;changed();toast("Option entfernt.",true);return;}
     case "export":{const t=JSON.stringify(state);$("io").value=t;$("io").select();
       if(window.AndroidApp&&AndroidApp.copy){AndroidApp.copy(t);msg="Playbook-Text kopiert.";renderHead();return;}
       try{navigator.clipboard.writeText(t).then(()=>{msg="Playbook-Text kopiert.";renderHead();},()=>{msg="Text steht im Feld und kann von dort kopiert werden.";renderHead();});}catch(e){msg="Text steht im Feld und kann von dort kopiert werden.";renderHead();}
       return;}
-    case "import":{let o=null;try{o=JSON.parse($("io").value);}catch(e){}
-      if(!o||!Array.isArray(o.off)||!o.off.length||!Array.isArray(o.def)){msg="Das ist kein gültiger Playbook-Text. Füge den vollständigen Text aus einem früheren Export ein.";renderHead();return;}
-      pushUndo();stop();endTool(true);ui.sel=null;state=o;changed();msg="Playbook eingelesen.";renderHead();return;}
+    case "import":{let o=null,nv=false;try{const r=JSON.parse($("io").value);nv=r&&+r.v>1;o=normalize(r);}catch(e){}
+      if(!o){msg=nv?"Dieser Text stammt aus einer neueren Version der App und lässt sich hier nicht einlesen.":"Das ist kein gültiger Playbook-Text. Füge den vollständigen Text aus einem früheren Export ein.";renderHead();return;}
+      pushUndo();stop();endTool(true);ui.sel=null;state=o;changed();msg="Playbook eingelesen: "+o.off.length+" Spielzüge, "+o.def.length+" Verteidigungen.";renderHead();return;}
   }
 }
 
@@ -874,7 +1065,16 @@ async function save(){
 function start(hot){
   load();shell();
   if(hot&&hot.side){ui.side=hot.side;ui.sel=hot.sel==null?null:hot.sel;}
-  renderAll();
+  setView(hot&&hot.view==="play"||location.hash==="#spielzug"?"play":"home");
+  document.body.dataset.mode=ui.mode;
+  try{renderAll();}
+  catch(e){ /* gespeicherte Daten, an denen die Anzeige scheitert, dürfen den Start nicht verhindern */
+    try{localStorage.setItem(KEY+"-defekt",JSON.stringify(state));}catch(x){}
+    state=seed();inval();ui.sel=null;dirty=false;renderAll();
+    msg="Das gespeicherte Playbook ließ sich nicht anzeigen. Es wurde beiseitegelegt, geladen sind die Beispiele.";renderHead();
+  }
+  window.addEventListener("hashchange",onHash);
+  const onMq=()=>renderAll();if(mq.addEventListener)mq.addEventListener("change",onMq);else if(mq.addListener)mq.addListener(onMq);
   const svg=$("field");
   svg.addEventListener("pointerdown",onDown);svg.addEventListener("pointermove",onMove);
   svg.addEventListener("pointerup",onUp);svg.addEventListener("pointercancel",onUp);
@@ -882,7 +1082,8 @@ function start(hot){
   document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(b&&!b.disabled)act(b.dataset.act,b);});
   document.addEventListener("input",e=>{
     const el=e.target;
-    if(el.id==="scrub"){ui.playing=false;endTool(true);ui.t=+el.value;renderField();renderBar();if(ui.tool===null)renderPanel();return;}
+    if(el.id==="scrub"){ui.playing=false;endTool(true);setMode("play");ui.t=+el.value;renderField();renderTime();return;}
+    if(el.id==="defSel"){setDef(el.value);return;}
     if(el.id==="rate"){ui.rate=+el.value;return;}
     if(el.dataset&&el.dataset.f){if(!inputSnap)inputSnap=JSON.stringify(state);onField(el);}
   });
@@ -890,12 +1091,13 @@ function start(hot){
   document.addEventListener("keydown",e=>{
     const tag=(e.target.tagName||"").toLowerCase(),typing=tag==="input"&&e.target.type==="text"||tag==="textarea"||tag==="select";
     if((e.key==="Enter"||e.key==="Escape")&&ui.tool){endTool();e.preventDefault();return;}
+    if(e.key==="Escape"&&ui.sheet){setSheet("");return;}
     if(typing)return;
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){doUndo();e.preventDefault();}
     else if(e.key===" "&&tag!=="button"){playPause();e.preventDefault();}
   });
   const c=window.claude;
-  if(c&&c.hot&&c.hot.snapshot)c.hot.snapshot(()=>({side:ui.side,sel:ui.sel}));
+  if(c&&c.hot&&c.hot.snapshot)c.hot.snapshot(()=>({side:ui.side,sel:ui.sel,view:ui.view}));
   if(c&&c.use)c.use("artifact").then(a=>{art=a||null;artReady=true;renderHead();},()=>{artReady=true;renderHead();});
   else{artReady=true;renderHead();}
 }

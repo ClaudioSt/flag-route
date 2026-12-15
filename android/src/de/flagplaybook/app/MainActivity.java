@@ -23,6 +23,14 @@ public class MainActivity extends Activity {
         else web.restoreState(saved);
     }
 
+    /** Zurück-Taste: erst schließt die Seite ihre oberste Ebene (Blatt, Werkzeug, Spielzug); gibt es nichts mehr, endet die App. */
+    @Override
+    public void onBackPressed() {
+        web.evaluateJavascript(
+            "(function(){try{return !!(window.ffBack&&window.ffBack());}catch(e){return false;}})()",
+            new BackCallback(this));
+    }
+
     @Override
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
