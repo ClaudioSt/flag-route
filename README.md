@@ -27,7 +27,7 @@ Verteidigung mit Manndeckung, Zonen und Rusher, beides zusammen als Simulation.
 
 Voraussetzungen: JDK, Android SDK mit `platforms;android-34` und `build-tools;34.0.0`.
 
-    ANDROID_SDK=/pfad/zum/sdk VERSION_CODE=3 VERSION_NAME=0.3 android/build.sh
+    ANDROID_SDK=/pfad/zum/sdk VERSION_CODE=2 VERSION_NAME=0.2 android/build.sh
 
 Ergebnis: `FlagPlaybook.apk` im Projektordner.
 

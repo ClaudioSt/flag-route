@@ -219,8 +219,12 @@ function seed(){
 }
 
 /* Prüft fremde oder alte Daten und bringt sie in die erwartete Form. Liefert null, wenn nichts Brauchbares drin ist. */
-const num=(v,d,a,b)=>{v=+v;return isFinite(v)?clamp(v,a,b):d;};
-function normPts(a){return Array.isArray(a)?a.filter(q=>q&&isFinite(+q.x)&&isFinite(+q.y)).map(q=>({x:+q.x,y:+q.y})):[];}
+const num=(v,d,a,b)=>{v=typeof v==="number"||typeof v==="string"&&v.trim()!==""?+v:NaN;return isFinite(v)?clamp(v,a,b):d;};
+/* Routenpunkte stehen relativ zum Spieler p; sie bleiben im Feld */
+function normPts(a,p){
+  return (Array.isArray(a)?a:[]).slice(0,40).filter(q=>q&&isFinite(num(q.x,NaN,-99,99))&&isFinite(num(q.y,NaN,-99,99)))
+    .map(q=>({x:clamp(p.x+(+q.x),.5,24.5)-p.x,y:clamp(p.y+(+q.y),YMIN+.5,YMAX-.5)-p.y}));
+}
 function normalize(o){
   if(!o||typeof o!=="object"||!Array.isArray(o.off)||+o.v>1)return null;
   const ids={},id=v=>{v=String(v||uid());while(ids[v])v=uid();ids[v]=1;return v;};
@@ -228,17 +232,18 @@ function normalize(o){
   o.off.forEach(p=>{
     if(!p||!Array.isArray(p.players)||p.players.length!==5)return;
     const base=newPlay(),t=p.throw||{},to=Math.round(+t.to);
-    off.push({id:id(p.id),name:String(p.name||"Spielzug").slice(0,60),
+    off.push({id:id(p.id),name:String(p.name==null?"Spielzug":p.name).slice(0,60),
       throw:{to:to>=1&&to<=4?to:-1,at:num(t.at,2,.5,7.5),mode:t.mode==="stop"?"stop":"run"},
       players:p.players.map((q,i)=>{
         q=q||{};const b=base.players[i];
         const r={label:String(q.label==null?b.label:q.label).slice(0,3),x:num(q.x,b.x,.5,24.5),y:num(q.y,b.y,YMIN+.5,0),
-          delay:num(q.delay,0,0,3),speed:num(q.speed,6,3,8),route:normPts(q.route),options:[],play:-1};
+          delay:num(q.delay,0,0,3),speed:num(q.speed,6,3,8),route:[],options:[],play:-1};
+        r.route=normPts(q.route,r);
         if(q.cont)r.cont=true;
         (Array.isArray(q.options)?q.options:[]).forEach((x,k)=>{
-          const pts=normPts(x&&x.pts);if(!pts.length)return;
+          const pts=normPts(x&&x.pts,r);if(!pts.length)return;
           const n={from:Math.round(num(x.from,0,0,r.route.length)),pts};if(x.cont)n.cont=true;
-          if(+q.play===k)r.play=r.options.length;
+          if(num(q.play,-1,-1,99)===k)r.play=r.options.length;
           r.options.push(n);});
         return r;})});
   });
@@ -246,7 +251,7 @@ function normalize(o){
   const def=[];
   (Array.isArray(o.def)?o.def:[]).forEach(c=>{
     if(!c||!Array.isArray(c.players)||c.players.length!==5)return;
-    def.push({id:id(c.id),name:String(c.name||"Verteidigung").slice(0,60),players:c.players.map(q=>{
+    def.push({id:id(c.id),name:String(c.name==null?"Verteidigung":c.name).slice(0,60),players:c.players.map(q=>{
       q=q||{};const x=num(q.x,12.5,.5,24.5),y=num(q.y,5,.5,YMAX-.5),z=q.zone||{},tg=Math.round(+q.target);
       return {label:String(q.label==null?"D":q.label).slice(0,3),x,y,job:["man","zone","blitz"].indexOf(q.job)>=0?q.job:"zone",
         target:tg>=1&&tg<=4?tg:2,zone:{x:num(z.x,x,0,25),y:num(z.y,y+2,0,YMAX),rx:num(z.rx,4,1.5,12),ry:num(z.ry,3,1.5,8)},delay:num(q.delay,0,0,3)};})});
@@ -255,6 +260,7 @@ function normalize(o){
   return {v:1,rev:+o.rev||0,off,def,curOff:has(off,o.curOff)?o.curOff:off[0].id,curDef:has(def,o.curDef)?o.curDef:null,showBest:o.showBest!==false};
 }
 
+let loadMsg="";
 let state, dirty=false, undo=[], art=null, artReady=false, msg="";
 const ui={view:"home",mode:"draw",warn:false,pick:false,sheet:"",side:"off",sel:null,tool:null,optK:-1,branchPending:false,t:0,playing:false,rate:1};
 let sim=null, drag=null, inputSnap=null, raf=0, last=0;
@@ -266,8 +272,9 @@ function load(){
   let emb=null, raw=null, draft=null, ds=null;
   try{emb=normalize(JSON.parse($("playbook-data").textContent));}catch(e){}
   try{raw=localStorage.getItem(KEY);draft=JSON.parse(raw);ds=draft&&normalize(draft.state);}catch(e){}
-  if(raw&&!ds){try{localStorage.setItem(KEY+"-defekt",raw);}catch(e){}} /* Unlesbares nicht überschreiben, sondern beiseitelegen */
-  if(ds&&draft.savedAt>((emb&&emb.rev)||0)){state=ds;dirty=true;}
+  if(raw&&!ds){try{localStorage.setItem(KEY+"-defekt",raw);}catch(e){} /* Unlesbares nicht überschreiben, sondern beiseitelegen */
+    loadMsg="Der zuletzt gespeicherte Stand ließ sich nicht lesen. Er wurde beiseitegelegt und nicht überschrieben.";}
+  if(ds&&(+draft.savedAt||1)>((emb&&emb.rev)||0)){state=ds;dirty=true;}
   else state=emb||seed();
 }
 function saveDraft(){try{localStorage.setItem(KEY,JSON.stringify({savedAt:Date.now(),state}));}catch(e){}}
@@ -669,11 +676,11 @@ function shell(){
   '<div id="bestbar" hidden title="Beste Anspielstation im Zeitverlauf"></div><ul class="notes" id="notes"></ul></div>'+
   '<aside class="right" id="panel"></aside><nav id="nav" aria-label="Werkzeuge"></nav></main><div id="toast" role="status" hidden></div>';
 }
-let toastT=0, shown="";
+let toastT=0, shown="", told=false;
 function toast(text,un){
   const el=$("toast");
   el.innerHTML='<span>'+esc(text)+'</span>'+(un?'<button class="b sm" data-act="undo">Rückgängig</button>':'');
-  el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{el.hidden=true;},un?7000:3500);
+  el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{el.hidden=true;},un||text.length>60?8000:3500);
 }
 function renderHead(){
   const st=$("status");
@@ -684,6 +691,7 @@ function renderHead(){
   if(APP){st.textContent=msg||"Playbook ist auf diesem Gerät gespeichert";st.className="status";$("btnSave").hidden=true;return;}
   st.textContent=msg||(dirty?(artReady&&!art?"Dauerhaftes Speichern ist in dieser Ansicht nicht möglich. Änderungen bleiben in diesem Browser.":"Ungespeicherte Änderungen, bisher nur in diesem Browser"):"Alles gespeichert");
   st.className="status"+(dirty?" dirty":"");
+  if(artReady&&!art&&dirty&&!told&&mob()){told=true;toast("Dauerhaftes Speichern ist in dieser Ansicht nicht möglich. Änderungen bleiben in diesem Browser.");}
   const b=$("btnSave");
   b.disabled=!art||!dirty;
   b.title=artReady&&!art?"In dieser Ansicht lässt sich nicht dauerhaft speichern. Änderungen bleiben in diesem Browser.":"";
@@ -754,7 +762,7 @@ function renderPanel(){
     h+='<section><p class="hint">Tippe einen Spieler im Feld an, um seine Route oder Aufgabe zu bearbeiten.</p></section>';
   }
   h+='<section><h2><i style="background:var(--off)"></i>Spielzug</h2>';
-  h+='<label class="f"><span>Name</span><input type="text" id="f-playName" data-f="playName" value="'+esc(play.name)+'"><i></i></label>';
+  h+='<label class="f"><span>Name</span><input type="text" id="f-playName" data-f="playName" maxlength="60" value="'+esc(play.name)+'"><i></i></label>';
   h+='<label class="f"><span>Wurf auf</span><select id="f-throwTo" data-f="throwTo"><option value="-1">kein Wurf</option>'+play.players.map((p,i)=>i?'<option value="'+i+'"'+(play.throw.to===i?" selected":"")+'>'+esc(p.label)+'</option>':"").join("")+'</select><i></i></label>';
   h+='<label class="f"><span>Fang</span><select id="f-throwMode" data-f="throwMode"><option value="run">im Lauf</option><option value="stop"'+(play.throw.mode==="stop"?" selected":"")+'>im Stand am Routenende</option></select><i></i></label>';
   if(play.throw.mode==="stop")h+='<p class="hint">Der Wurfzeitpunkt richtet sich nach der Route: Der Ball kommt an, sobald der Receiver am Routenende steht.</p>';
@@ -765,7 +773,7 @@ function renderPanel(){
   h+='<div class="row"><button class="b sm" data-act="dupOff">Duplizieren</button><button class="b sm" data-act="delOff">Spielzug löschen</button></div></section>';
   if(call){
     h+='<section><h2><i style="background:var(--def)"></i>Verteidigung</h2>';
-    h+='<label class="f"><span>Name</span><input type="text" id="f-callName" data-f="callName" value="'+esc(call.name)+'"><i></i></label>';
+    h+='<label class="f"><span>Name</span><input type="text" id="f-callName" data-f="callName" maxlength="60" value="'+esc(call.name)+'"><i></i></label>';
     h+='<div class="row"><button class="b sm" data-act="dupDef">Duplizieren</button><button class="b sm" data-act="delDef">Verteidigung löschen</button></div></section>';
   }
   $("panel").innerHTML=h;
@@ -862,21 +870,23 @@ const mq=window.matchMedia("(max-width:900px)"),mob=()=>mq.matches;
 let pushed=false;
 function setView(v){ui.view=v;document.body.dataset.view=v;}
 function openPlay(){
-  if(!mob()||ui.view==="play")return;
+  if(ui.view==="play")return;
   setView("play");ui.pick=false;
-  if(location.hash!=="#spielzug"){try{location.hash="spielzug";pushed=true;}catch(e){}}
+  if(mob()&&location.hash!=="#spielzug"){try{location.hash="spielzug";}catch(e){}pushed=location.hash==="#spielzug";}
 }
 function goHome(){
   endTool(true);stop();setSheet("");ui.warn=false;setView("home");
-  if(pushed){pushed=false;try{history.back();}catch(e){}}
+  if(location.hash==="#spielzug"){
+    if(pushed){pushed=false;try{history.back();}catch(e){}}
+    else{try{history.replaceState(null,"",location.pathname+location.search);}catch(e){}}
+  }
   renderAll();
 }
 function onHash(){
-  if(!mob())return;
   const v=location.hash==="#spielzug"?"play":"home";
   pushed=v==="play";
   if(v===ui.view)return;
-  if(v==="home"){endTool(true);stop();setSheet("");}
+  if(v==="home"){endTool(true);stop();setSheet("");ui.warn=false;}
   setView(v);renderAll();
 }
 /* Zurück-Taste (Android): schließt die oberste Ebene; false heißt, es gibt nichts mehr zu schließen */
@@ -885,7 +895,7 @@ window.ffBack=function(){
   if(ui.tool){endTool();return true;}
   if(ui.warn){ui.warn=false;renderBar();return true;}
   if(ui.pick){ui.pick=false;renderLists();return true;}
-  if(!mob()||ui.view!=="play")return false;
+  if(ui.view!=="play")return false;
   if(ui.mode==="play"){stop();renderAll();return true;}
   goHome();return true;
 };
@@ -907,6 +917,7 @@ function onDown(e){
   if(e.button)return;
   const el=hit(e),f=fieldPt(e),play=curPlay(),call=curCall(),kind=el&&el.dataset.kind;
   if(ui.sheet)setSheet("");
+  $("toast").hidden=true;
   if(ui.mode==="play"){ /* beim Abspielen nur auswählen, nichts verschieben */
     if(kind==="p"){ui.side=el.dataset.side;ui.sel=+el.dataset.i;renderPanel();renderField();}
     return;
@@ -948,7 +959,7 @@ function onMove(e){
     const nx=clamp(snap(f.x+drag.dx),.5,24.5);
     const ny=drag.side==="off"?clamp(snap(f.y+drag.dy),YMIN+.5,0):clamp(snap(f.y+drag.dy),.5,YMAX-.5);
     if(nx===drag.pl.x&&ny===drag.pl.y)return;
-    if(drag.side==="def"&&drag.pl.job==="zone"){drag.pl.zone.x+=nx-drag.pl.x;drag.pl.zone.y+=ny-drag.pl.y;}
+    if(drag.side==="def"&&drag.pl.job==="zone"){const z=drag.pl.zone;z.x=clamp(z.x+nx-drag.pl.x,0,25);z.y=clamp(z.y+ny-drag.pl.y,0,YMAX);}
     drag.pl.x=nx;drag.pl.y=ny;
   }else if(drag.kind==="h"){
     drag.pt.x=clamp(snap(f.x),.5,24.5)-drag.p.x;drag.pt.y=clamp(snap(f.y),YMIN+.5,YMAX-.5)-drag.p.y;
@@ -967,6 +978,7 @@ function onUp(){
 /* ---------- Eingaben ---------- */
 function onField(el){
   const f=el.dataset.f,v=el.value,play=curPlay(),call=curCall();
+  $("toast").hidden=true;
   const p=ui.side==="off"&&ui.sel!=null?play.players[ui.sel]:null;
   const d=ui.side==="def"&&ui.sel!=null&&call?call.players[ui.sel]:null;
   let panels=false;
@@ -992,16 +1004,17 @@ function onField(el){
   else if(f==="pForm"){if(!v)return;stop();endTool(true);applyForm(play,v);panels=true;}
   if(el.type==="range"){const o=el.parentElement.querySelector("output");if(o)o.textContent=f1(+v)+" "+el.dataset.u;}
   ui.playing=false;inval();if(ui.t>0)ui.t=Math.min(ui.t,getSim().dur);dirty=true;saveDraft();
-  if(panels)renderPanel();
+  if(panels){if(inputSnap){pushUndo(inputSnap);inputSnap=null;}renderPanel();} /* das Feld wird neu gebaut, sein change-Ereignis käme nicht mehr an */
   renderField();renderBar();renderHead();
 }
 function setDef(id){endTool(true);if(ui.side==="def")ui.sel=null;state.curDef=id||null;changed();}
 function clone(o,name){const c=JSON.parse(JSON.stringify(o));c.id=uid();c.name=name;return c;}
 function act(a,el){
   const play=curPlay(),call=curCall(),p=ui.side==="off"&&ui.sel!=null?play.players[ui.sel]:null;
-  msg="";$("toast").hidden=true;
+  msg="";shown="";
   if(a==="sheet"){setSheet(ui.sheet===el.dataset.s?"":el.dataset.s,el.dataset.top);return;}
   if(["play","draw","home","jump","selOff","selDef","newOff","newDef","dupOff","dupDef","delOff","delDef","toolRoute","toolOpt","mirror","useBest"].indexOf(a)>=0)setSheet("");
+  $("toast").hidden=true;
   switch(a){
     case "play":playPause();return;
     case "draw":stop();renderAll();return;
@@ -1018,7 +1031,7 @@ function act(a,el){
     case "dupOff":{pushUndo();endTool(true);stop();const n=clone(play,play.name+" Kopie");state.off.push(n);state.curOff=n.id;changed();toast("Kopie angelegt: "+n.name);return;}
     case "delOff":{if(state.off.length<2){msg="Der letzte Spielzug bleibt erhalten.";renderHead();if(!mob())return;toast(msg);return;}
       pushUndo();endTool(true);stop();state.off=state.off.filter(x=>x!==play);state.curOff=state.off[0].id;ui.sel=null;
-      if(mob()&&ui.view==="play")goHome();changed();toast("Spielzug „"+play.name+"“ gelöscht.",true);return;}
+      if(mob()&&ui.view==="play")goHome();else setView("home");changed();toast("Spielzug „"+play.name+"“ gelöscht.",true);return;}
     case "newDef":{pushUndo();stop();const n=newCall($("preset").value);state.def.push(n);state.curDef=n.id;if(ui.side==="def")ui.sel=null;openPlay();changed();return;}
     case "dupDef":{if(!call)return;pushUndo();const n=clone(call,call.name+" Kopie");state.def.push(n);state.curDef=n.id;changed();toast("Kopie angelegt: "+n.name);return;}
     case "delDef":{if(!call)return;pushUndo();stop();state.def=state.def.filter(x=>x!==call);state.curDef=null;if(ui.side==="def")ui.sel=null;changed();toast("Verteidigung „"+call.name+"“ gelöscht.",true);return;}
@@ -1057,7 +1070,7 @@ async function save(){
   const prev=state.rev;state.rev=Date.now();
   msg="Speichert …";renderHead();
   try{localStorage.removeItem(KEY);}catch(e){}
-  try{await art.publish(buildDoc());dirty=false;msg="";renderHead();}
+  try{await art.publish(buildDoc());dirty=false;msg="";renderHead();if(mob())toast("Gespeichert.");}
   catch(e){state.rev=prev;saveDraft();msg="Speichern hat nicht geklappt ("+((e&&(e.code||e.message))||"unbekannter Fehler")+"). Die Änderungen bleiben in diesem Browser erhalten.";renderHead();}
 }
 
@@ -1073,6 +1086,7 @@ function start(hot){
     state=seed();inval();ui.sel=null;dirty=false;renderAll();
     msg="Das gespeicherte Playbook ließ sich nicht anzeigen. Es wurde beiseitegelegt, geladen sind die Beispiele.";renderHead();
   }
+  if(loadMsg){msg=loadMsg;renderHead();}
   window.addEventListener("hashchange",onHash);
   const onMq=()=>renderAll();if(mq.addEventListener)mq.addEventListener("change",onMq);else if(mq.addListener)mq.addListener(onMq);
   const svg=$("field");
