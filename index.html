@@ -155,7 +155,7 @@ body[data-mode="draw"] #btnDraw{display:none}
 <script id="app-script">
 (function(){
 "use strict";
-const APP=location.protocol==="file:"; /* als installierte App: das Gerät ist der Speicher */
+const APP=location.protocol==="file:"||!window.claude; /* installierte App oder frei gehostete Seite: das Gerät ist der Speicher */
 const FW=25, YMAX=22, YMIN=-8, KEY="ffpb-draft-v1";
 const BALL_V=20, SNAP_T=0.35, DT=1/30;
 const uid=()=>Math.random().toString(36).slice(2,9);
@@ -260,9 +260,46 @@ function normalize(o){
   return {v:1,rev:+o.rev||0,off,def,curOff:has(off,o.curOff)?o.curOff:off[0].id,curDef:has(def,o.curDef)?o.curDef:null,showBest:o.showBest!==false};
 }
 
+/* ---------- Teilen: ein Spielzug (und eine Verteidigung) als kurzer Text ---------- */
+const JOBS=["man","zone","blitz"];
+const q4=v=>Math.round(v*4), flat=a=>{const o=[];a.forEach(p=>o.push(q4(p.x),q4(p.y)));return o;};
+function pack(play,call){
+  const a=[1,play.name,[play.throw.to,Math.round(play.throw.at*10),play.throw.mode==="stop"?1:0],
+    play.players.map(p=>[p.label,q4(p.x),q4(p.y),Math.round(p.delay*10),Math.round(p.speed*10),p.cont?1:0,p.play,flat(p.route),p.options.map(o=>[o.from,o.cont?1:0,flat(o.pts)])]),
+    call?[call.name,call.players.map(d=>[d.label,q4(d.x),q4(d.y),JOBS.indexOf(d.job),d.target,Math.round(d.delay*10),q4(d.zone.x),q4(d.zone.y),q4(d.zone.rx),q4(d.zone.ry)])]:0];
+  const b=new TextEncoder().encode(JSON.stringify(a));let s="";for(let i=0;i<b.length;i++)s+=String.fromCharCode(b[i]);
+  const c=btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+  return c+("00"+c.length.toString(36)).slice(-3); /* Länge am Ende: Messenger schneiden Links gern ab */
+}
+/* Liefert {play,call} in der Form des Playbooks, "neu" für ein unbekanntes neueres Format, sonst null. Geprüft wird über normalize().
+   Alte Formate müssen lesbar bleiben: verschickte Links leben länger als die App-Version, die sie erzeugt hat. */
+function unpack(code){
+  try{
+    code=String(code);const body=code.slice(0,-3);
+    if(parseInt(code.slice(-3),36)!==body.length)return null;
+    const s=atob(body.replace(/-/g,"+").replace(/_/g,"/")),b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);
+    const a=JSON.parse(new TextDecoder().decode(b));
+    if(Array.isArray(a)&&a[0]>1)return "neu";
+    if(!Array.isArray(a)||a[0]!==1||!Array.isArray(a[3]))return null;
+    const pts=f=>{const o=[];for(let i=0;i+1<f.length;i+=2)o.push({x:f[i]/4,y:f[i+1]/4});return o;};
+    const play={name:a[1],throw:{to:a[2][0],at:a[2][1]/10,mode:a[2][2]?"stop":"run"},
+      players:a[3].map(p=>({label:p[0],x:p[1]/4,y:p[2]/4,delay:p[3]/10,speed:p[4]/10,cont:!!p[5],play:p[6],route:pts(p[7]),options:p[8].map(o=>({from:o[0],cont:!!o[1],pts:pts(o[2])}))}))};
+    const def=a[4]?[{name:a[4][0],players:a[4][1].map(d=>({label:d[0],x:d[1]/4,y:d[2]/4,job:JOBS[d[3]],target:d[4],delay:d[5]/10,zone:{x:d[6]/4,y:d[7]/4,rx:d[8]/4,ry:d[9]/4}}))}]:[];
+    const n=normalize({v:1,off:[play],def});
+    return n?{play:n.off[0],call:n.def[0]||null}:null;
+  }catch(e){return null;}
+}
+/* Der Link führt auf die öffentlich erreichbare Fassung der Seite; der Spielzug steckt vollständig hinter dem #, hochgeladen wird nichts. */
+const SHARE_BASE="https://claudiost.github.io/flag-route/";
+function shareLink(play,call){
+  const here=/^https?:$/.test(location.protocol)&&!window.claude?location.origin+location.pathname:SHARE_BASE;
+  return here+"#p="+pack(play,call);
+}
+function sharedCode(text){const m=/#p=([\w-]+)/.exec(String(text));return m?m[1]:null;}
+
 let loadMsg="";
 let state, dirty=false, undo=[], art=null, artReady=false, msg="";
-const ui={view:"home",mode:"draw",warn:false,pick:false,sheet:"",side:"off",sel:null,tool:null,optK:-1,branchPending:false,t:0,playing:false,rate:1};
+const ui={link:"",view:"home",mode:"draw",warn:false,pick:false,sheet:"",side:"off",sel:null,tool:null,optK:-1,branchPending:false,t:0,playing:false,rate:1};
 let sim=null, drag=null, inputSnap=null, raf=0, last=0;
 
 const curPlay=()=>state.off.find(p=>p.id===state.curOff)||state.off[0];
@@ -279,7 +316,7 @@ function load(){
 }
 function saveDraft(){try{localStorage.setItem(KEY,JSON.stringify({savedAt:Date.now(),state}));}catch(e){}}
 function pushUndo(s){undo.push(s||JSON.stringify(state));if(undo.length>80)undo.shift();}
-function changed(panels){inval();if(ui.t>0)ui.t=Math.min(ui.t,getSim().dur);dirty=true;saveDraft();if(panels!==false){renderLists();renderPanel();}renderField();renderBar();renderHead();}
+function changed(panels){ui.link="";inval();if(ui.t>0)ui.t=Math.min(ui.t,getSim().dur);dirty=true;saveDraft();if(panels!==false){renderLists();renderPanel();}renderField();renderBar();renderHead();}
 function doUndo(){if(!undo.length)return;state=JSON.parse(undo.pop());stop();endTool(true);ui.sel=null;changed();}
 
 /* ---------- Geometrie und Simulation ---------- */
@@ -674,7 +711,7 @@ function shell(){
   '<span class="time" id="time"></span>'+
   '<select id="rate" aria-label="Abspieltempo" style="width:auto"><option value="1">1×</option><option value="0.5">0,5×</option><option value="0.25">0,25×</option></select></div>'+
   '<div id="bestbar" hidden title="Beste Anspielstation im Zeitverlauf"></div><ul class="notes" id="notes"></ul></div>'+
-  '<aside class="right" id="panel"></aside><nav id="nav" aria-label="Werkzeuge"></nav></main><div id="toast" role="status" hidden></div>';
+  '<aside class="right" id="panel"></aside><nav id="nav" aria-label="Werkzeuge"></nav></main><div id="toast" role="status" hidden></div><input type="file" id="fileIn" accept=".json,application/json,text/plain" hidden>';
 }
 let toastT=0, shown="", told=false;
 function toast(text,un){
@@ -712,8 +749,11 @@ function renderLists(){
   h+='</div><p class="hint">Neue Verteidigung aus Vorlage:</p><div class="row"><select id="preset" aria-label="Vorlage für neue Verteidigung" style="flex:1">';
   Object.keys(PRESETS).forEach(k=>{h+='<option value="'+k+'">'+PRESETS[k].name+'</option>';});
   h+='</select><button class="b sm" data-act="newDef">Anlegen</button></div></section>';
-  h+='<section><details><summary>Playbook als Text sichern oder einlesen</summary><div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">'+
-     '<textarea id="io" aria-label="Playbook als JSON"></textarea><div class="row"><button class="b sm" data-act="export">Text erzeugen und kopieren</button><button class="b sm" data-act="import">Einlesen</button></div></div></details></section>';
+  h+='<section><h2>Sichern</h2><div class="row"><button class="b sm" data-act="fileOut">Als Datei sichern</button><button class="b sm" data-act="fileIn">Datei einlesen</button></div>'+
+     '<p class="hint">'+backupNote()+' Die Datei enthält alle Spielzüge und Verteidigungen. Einlesen ersetzt das Playbook.</p>'+
+     (hasPrev()?'<div class="row"><button class="b sm" data-act="restore">Stand vor dem letzten Einlesen zurückholen</button></div>':'')+
+     '<details><summary>Als Text oder aus einem Link</summary><div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">'+
+     '<textarea id="io" aria-label="Playbook-Text oder geteilter Link" placeholder="Playbook-Text oder geteilten Link hier einfügen"></textarea><div class="row"><button class="b sm" data-act="export">Text erzeugen und kopieren</button><button class="b sm" data-act="import">Einlesen</button></div></div></details></section>';
   $("lists").innerHTML=h;
 }
 const TEMPLATES={hitch:"Hitch",slant:"Slant",out:"Out",in:"In",drag:"Drag",post:"Post",corner:"Corner",go:"Go",comeback:"Comeback"};
@@ -770,7 +810,9 @@ function renderPanel(){
   h+='<label class="f"><span>Beste Station</span><span><input type="checkbox" id="f-showBest" data-f="showBest"'+(state.showBest!==false?" checked":"")+'> im Feld hervorheben</span><i></i></label>';
   h+='<div class="row">'+(state.showBest!==false&&call?'<button class="b sm" data-act="useBest">Beste Station als Wurf übernehmen</button>':'')+'<button class="b sm" data-act="mirror">Spielzug spiegeln</button></div>';
   h+='<label class="f"><span>Formation</span><select id="f-pForm" data-f="pForm"><option value="">ändern auf …</option>'+Object.keys(FORMS).map(k=>'<option value="'+k+'">'+FORMS[k][0]+'</option>').join("")+'</select><i></i></label>';
-  h+='<div class="row"><button class="b sm" data-act="dupOff">Duplizieren</button><button class="b sm" data-act="delOff">Spielzug löschen</button></div></section>';
+  h+='<div class="row"><button class="b sm" data-act="share">Teilen</button><button class="b sm" data-act="dupOff">Duplizieren</button><button class="b sm" data-act="delOff">Spielzug löschen</button></div>';
+  if(ui.link)h+='<label class="f"><span>Link</span><input type="text" id="shareOut" readonly value="'+esc(ui.link)+'"><i></i></label><p class="hint">Der Link enthält den Spielzug'+(call?" und die Verteidigung „"+esc(call.name)+"“":"")+'. Wer ihn öffnet, sieht ihn im Browser, ohne Konto.</p>';
+  h+='</section>';
   if(call){
     h+='<section><h2><i style="background:var(--def)"></i>Verteidigung</h2>';
     h+='<label class="f"><span>Name</span><input type="text" id="f-callName" data-f="callName" maxlength="60" value="'+esc(call.name)+'"><i></i></label>';
@@ -1007,6 +1049,77 @@ function onField(el){
   if(panels){if(inputSnap){pushUndo(inputSnap);inputSnap=null;}renderPanel();} /* das Feld wird neu gebaut, sein change-Ereignis käme nicht mehr an */
   renderField();renderBar();renderHead();
 }
+function say(m,un){msg=m;shown=m;renderHead();toast(m,un);}
+/* Playbook-Text ersetzt das Playbook, ein geteilter Link fügt einen Spielzug hinzu */
+function importText(text){
+  text=String(text||"").replace(/^\uFEFF/,"").trim();
+  const code=sharedCode(text);
+  if(code){takeShared(code);return;}
+  let o=null,nv=false;try{const r=JSON.parse(text);nv=r&&+r.v>1;o=normalize(r);}catch(e){}
+  if(!o){say(nv?"Das stammt aus einer neueren Version der App und lässt sich hier nicht einlesen.":"Das ist kein Playbook. Erwartet wird eine gesicherte Datei, der vollständige Playbook-Text oder ein geteilter Link.");return;}
+  try{localStorage.setItem(KEY+"-vorher",JSON.stringify({savedAt:Date.now(),state}));}catch(e){} /* Rückgängig überlebt keinen Neustart, diese Kopie schon */
+  pushUndo();stop();endTool(true);ui.sel=null;ui.link="";state=o;changed();
+  say("Playbook eingelesen: "+o.off.length+" Spielzüge, "+o.def.length+" Verteidigungen.",true);
+}
+window.ffImport=importText;
+window.ffNote=m=>say(String(m));
+function takeShared(code){
+  const got=unpack(code);
+  if(got==="neu"){say("Dieser Link stammt aus einer neueren Version. Aktualisiere die App oder öffne den Link im Browser.");return;}
+  if(!got){say("Der Link ist unvollständig oder beschädigt. Lass ihn dir noch einmal schicken.");return;}
+  /* Vergleich ohne Namen: beim Hinzufügen kann der Name ein „(2)“ bekommen haben */
+  const bare=o=>Object.assign({},o,{name:""}),same=(a,b)=>pack(bare(a),null)===pack(bare(b),null),sameC=(a,b)=>pack(got.play,bare(a))===pack(got.play,bare(b));
+  const have=state.off.find(p=>same(p,got.play));
+  let c=got.call&&state.def.find(d=>sameC(d,got.call));
+  endTool(true);stop();ui.sel=null;
+  if(!have||(got.call&&!c))pushUndo();
+  if(!have){ /* gleicher Name, anderer Inhalt: als neue Fassung kenntlich machen */
+    const base=got.play.name;let n=2;
+    while(state.off.some(p=>p.name===got.play.name))got.play.name=base+" ("+(n++)+")";
+    state.off.push(got.play);
+  }
+  state.curOff=(have||got.play).id;
+  if(got.call){if(!c){c=got.call;state.def.push(c);}state.curDef=c.id;}
+  openPlay();changed();setMode("play");renderField();
+  if(have)say("Diesen Spielzug gibt es hier schon: „"+have.name+"“.");
+  else say("Spielzug „"+got.play.name+"“ hinzugefügt. Er liegt nur auf diesem Gerät.",true);
+}
+function fromHash(){
+  const code=sharedCode(location.hash);if(!code)return false;
+  try{history.replaceState(null,"",location.pathname+location.search);}catch(e){}
+  takeShared(code);return true;
+}
+let dl=null;
+function hasPrev(){try{return !!localStorage.getItem(KEY+"-vorher");}catch(e){return false;}}
+function backupNote(){
+  let t=0;try{t=+localStorage.getItem(KEY+"-gesichert")||0;}catch(e){}
+  if(!t)return "Noch nie als Datei gesichert.";
+  const d=Math.floor((Date.now()-t)/864e5);
+  return "Zuletzt als Datei gesichert: "+(d<1?"heute":d===1?"gestern":"vor "+d+" Tagen")+".";
+}
+function saved(name){try{localStorage.setItem(KEY+"-gesichert",String(Date.now()));}catch(e){}renderLists();say("Datei gesichert: "+name);}
+window.ffSaved=saved;
+async function fileOut(){
+  const name="flag-playbook-"+new Date().toISOString().slice(0,10)+".json",text=JSON.stringify(state);
+  if(window.AndroidApp&&AndroidApp.saveFile){AndroidApp.saveFile(name,text);return;}
+  if(dl){
+    try{await dl.save({filename:name,data:text});saved(name);}
+    catch(e){if(e&&e.code==="declined")return;say("Als Datei sichern geht in dieser Ansicht nicht. Der Weg über den Text darunter funktioniert weiter.");}
+    return;
+  }
+  if(window.claude){say("Als Datei sichern geht in dieser Ansicht nicht. Der Weg über den Text darunter funktioniert weiter.");return;}
+  try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"application/json"}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);saved(name);}
+  catch(e){say("Als Datei sichern hat nicht geklappt. Der Weg über den Text darunter funktioniert weiter.");}
+}
+function share(){
+  const play=curPlay(),link=shareLink(play,curCall());
+  ui.link=link;renderPanel();
+  const copied=()=>say("Link kopiert."),shown_=()=>say("Der Link steht im Feld „Link“ und kann von dort kopiert werden.");
+  if(window.AndroidApp&&AndroidApp.share){AndroidApp.share(play.name,link);return;}
+  const copy=()=>{try{navigator.clipboard.writeText(link).then(copied,shown_);}catch(e){shown_();}};
+  if(navigator.share){navigator.share({title:play.name,url:link}).catch(e=>{if(!e||e.name!=="AbortError")copy();});return;}
+  copy();
+}
 function setDef(id){endTool(true);if(ui.side==="def")ui.sel=null;state.curDef=id||null;changed();}
 function clone(o,name){const c=JSON.parse(JSON.stringify(o));c.id=uid();c.name=name;return c;}
 function act(a,el){
@@ -1046,9 +1159,15 @@ function act(a,el){
       if(window.AndroidApp&&AndroidApp.copy){AndroidApp.copy(t);msg="Playbook-Text kopiert.";renderHead();return;}
       try{navigator.clipboard.writeText(t).then(()=>{msg="Playbook-Text kopiert.";renderHead();},()=>{msg="Text steht im Feld und kann von dort kopiert werden.";renderHead();});}catch(e){msg="Text steht im Feld und kann von dort kopiert werden.";renderHead();}
       return;}
-    case "import":{let o=null,nv=false;try{const r=JSON.parse($("io").value);nv=r&&+r.v>1;o=normalize(r);}catch(e){}
-      if(!o){msg=nv?"Dieser Text stammt aus einer neueren Version der App und lässt sich hier nicht einlesen.":"Das ist kein gültiger Playbook-Text. Füge den vollständigen Text aus einem früheren Export ein.";renderHead();return;}
-      pushUndo();stop();endTool(true);ui.sel=null;state=o;changed();msg="Playbook eingelesen: "+o.off.length+" Spielzüge, "+o.def.length+" Verteidigungen.";renderHead();return;}
+    case "import":importText($("io").value);return;
+    case "fileOut":fileOut();return;
+    case "fileIn":$("fileIn").click();return;
+    case "restore":{let o=null;try{o=normalize(JSON.parse(localStorage.getItem(KEY+"-vorher")).state);}catch(e){}
+      if(!o){say("Es gibt keinen früheren Stand mehr.");return;}
+      const cur=JSON.stringify({savedAt:Date.now(),state});pushUndo();stop();endTool(true);ui.sel=null;state=o;changed();
+      try{localStorage.setItem(KEY+"-vorher",cur);}catch(e){}
+      say("Stand vor dem letzten Einlesen wiederhergestellt.",true);return;}
+    case "share":share();return;
   }
 }
 
@@ -1087,7 +1206,12 @@ function start(hot){
     msg="Das gespeicherte Playbook ließ sich nicht anzeigen. Es wurde beiseitegelegt, geladen sind die Beispiele.";renderHead();
   }
   if(loadMsg){msg=loadMsg;renderHead();}
-  window.addEventListener("hashchange",onHash);
+  fromHash();
+  window.addEventListener("hashchange",()=>{if(!fromHash())onHash();});
+  document.addEventListener("change",e=>{const el=e.target;if(el.id!=="fileIn"||!el.files[0])return;
+    const f=el.files[0];el.value="";
+    if(f.size>5e6){say("Die Datei ist zu groß für ein Playbook.");return;}
+    const rd=new FileReader();rd.onload=()=>importText(rd.result);rd.onerror=()=>say("Die Datei ließ sich nicht lesen.");rd.readAsText(f);});
   const onMq=()=>renderAll();if(mq.addEventListener)mq.addEventListener("change",onMq);else if(mq.addListener)mq.addListener(onMq);
   const svg=$("field");
   svg.addEventListener("pointerdown",onDown);svg.addEventListener("pointermove",onMove);
@@ -1112,6 +1236,7 @@ function start(hot){
   });
   const c=window.claude;
   if(c&&c.hot&&c.hot.snapshot)c.hot.snapshot(()=>({side:ui.side,sel:ui.sel,view:ui.view}));
+  if(c&&c.use)c.use("downloads").then(d=>{dl=d||null;},()=>{});
   if(c&&c.use)c.use("artifact").then(a=>{art=a||null;artReady=true;renderHead();},()=>{artReady=true;renderHead();});
   else{artReady=true;renderHead();}
 }

@@ -23,11 +23,31 @@ Verteidigung mit Manndeckung, Zonen und Rusher, beides zusammen als Simulation.
 - Geladene und eingelesene Daten laufen durch `normalize()`. Was sich nicht lesen lässt, wird unter dem Speicherschlüssel
   `ffpb-draft-v1-defekt` abgelegt statt überschrieben.
 
+## Teilen und Sichern
+
+- **Teilen:** „Teilen“ im Spielzug erzeugt einen Link auf die öffentlich gehostete Seite. Der Spielzug (und die gewählte
+  Verteidigung) steckt vollständig hinter dem `#`, hochgeladen wird nichts. Wer den Link öffnet, bekommt den Spielzug in
+  sein eigenes, lokales Playbook. Format: `pack()`/`unpack()` in `index.html`, mit Versionsnummer und Längenprüfung.
+  Alte Formate müssen lesbar bleiben, weil verschickte Links länger leben als die Version, die sie erzeugt hat.
+- **Öffentliche Seite:** GitHub Pages aus dem Ordner `docs/` (Repository-Einstellungen → Pages → Branch `main`, Ordner `/docs`).
+  `./pages.sh` erzeugt `docs/` aus `index.html` mit mitgelieferten Schriften. Nach jeder Änderung an `index.html` ausführen
+  und mit einchecken; jeder Push auf `main` ist danach sofort für alle live.
+  Nie eine im Artifact gespeicherte Kopie der Seite einchecken: sie enthält das Playbook.
+- **Sichern:** „Als Datei sichern“ schreibt das ganze Playbook als JSON. „Datei einlesen“ ersetzt das Playbook; der Stand
+  davor bleibt unter `ffpb-draft-v1-vorher` abrufbar.
+
+## Tests
+
+    node tests/smoke.js
+
+Spielt die wichtigsten Bedienwege in einem emulierten Handy durch (Playwright mit Chromium) und endet mit Code 1,
+wenn eine Erwartung nicht stimmt. Vor jedem Push ausführen.
+
 ## APK bauen
 
 Voraussetzungen: JDK, Android SDK mit `platforms;android-34` und `build-tools;34.0.0`.
 
-    ANDROID_SDK=/pfad/zum/sdk VERSION_CODE=2 VERSION_NAME=0.2 android/build.sh
+    ANDROID_SDK=/pfad/zum/sdk VERSION_CODE=3 VERSION_NAME=0.3 android/build.sh
 
 Ergebnis: `FlagPlaybook.apk` im Projektordner.
 
