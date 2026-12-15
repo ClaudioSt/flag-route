@@ -50,7 +50,7 @@ section{display:flex;flex-direction:column;gap:8px}
 .item:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
 .item[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 14%,transparent);border-left-color:var(--accent)}
 .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-button.b,select,input[type=text],textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 10px;min-width:0}
+button.b,select,input[type=text],input[type=email],input[type=password],input[type=url],textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 10px;min-width:0}
 button.b{cursor:pointer;font-weight:500;white-space:nowrap}
 button.b:hover{border-color:var(--accent)}
 button.b.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
@@ -62,7 +62,7 @@ label.f{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:8px;align
 label.f>span{color:var(--muted)}
 label.f output{font-variant-numeric:tabular-nums;min-width:44px;text-align:right}
 input[type=range]{width:100%;accent-color:var(--accent)}
-input[type=text],select{width:100%}
+input[type=text],input[type=email],input[type=password],input[type=url],select{width:100%}
 .hint{font-size:13px;color:var(--muted);margin:0}
 .hint.act{color:var(--ink);background:color-mix(in srgb,var(--off) 30%,transparent);padding:6px 8px;border-radius:6px}
 .center{display:flex;flex-direction:column;min-height:0;min-width:0;padding:12px 16px;gap:10px}
@@ -104,6 +104,9 @@ textarea{width:100%;height:90px;font:12px/1.3 ui-monospace,monospace;resize:vert
 #warns button,#warns span{all:unset;font-size:14px;color:var(--warn);font-weight:500;padding:3px 0}
 #warns button{cursor:pointer;-webkit-tap-highlight-color:transparent;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--warn) 45%,transparent);text-underline-offset:3px}
 body[data-mode="draw"] #btnDraw{display:none}
+body[data-team] #btnDraw,body[data-team] #btnUndo{display:none}
+body[data-team] header{box-shadow:inset 0 -3px 0 var(--off)}
+#team .f{margin-top:6px}#team .row{margin-top:8px}
 #band{display:none;overflow:auto;padding:14px 16px 40px;flex-direction:column;gap:18px;min-width:0;grid-column:2/4}
 body[data-view="band"] #band{display:flex}
 body[data-view="band"] .center,body[data-view="band"] aside.right,body[data-view="band"] #nav{display:none}
@@ -134,7 +137,7 @@ body[data-view="band"] .center,body[data-view="band"] aside.right,body[data-view
   h1{font-size:19px;white-space:nowrap}
   .status{display:none}
   .tx{display:none}.ic{display:inline}
-  button.b,select,input[type=text]{font-size:16px;min-height:42px}
+  button.b,select,input[type=text],input[type=email],input[type=password],input[type=url]{font-size:16px;min-height:42px}
   button.b.sm{font-size:15px;padding:6px 12px}
   input[type=range]{height:32px}
   .transport{gap:6px;flex-wrap:nowrap}
@@ -317,7 +320,7 @@ function sharedCode(text){const m=/#p=([\w-]+)/.exec(String(text));return m?m[1]
 
 let loadMsg="";
 let state, dirty=false, undo=[], art=null, artReady=false, msg="";
-const ui={link:"",view:"home",mode:"draw",warn:false,pick:false,sheet:"",side:"off",sel:null,tool:null,optK:-1,branchPending:false,t:0,playing:false,rate:1};
+const ui={team:false,tf:"",conf:null,inv:"",tlink:"",busy:false,needKey:false,link:"",view:"home",mode:"draw",warn:false,pick:false,sheet:"",side:"off",sel:null,tool:null,optK:-1,branchPending:false,t:0,playing:false,rate:1};
 let sim=null, drag=null, inputSnap=null, raf=0, last=0;
 
 const curPlay=()=>state.off.find(p=>p.id===state.curOff)||state.off[0];
@@ -332,10 +335,10 @@ function load(){
   if(ds&&(+draft.savedAt||1)>((emb&&emb.rev)||0)){state=ds;dirty=true;}
   else state=emb||seed();
 }
-function saveDraft(){try{localStorage.setItem(KEY,JSON.stringify({savedAt:Date.now(),state}));}catch(e){}}
+function saveDraft(){if(ui.team)return;try{localStorage.setItem(KEY,JSON.stringify({savedAt:Date.now(),state}));}catch(e){}}
 function pushUndo(s){undo.push(s||JSON.stringify(state));if(undo.length>80)undo.shift();}
 function changed(panels){ui.link="";inval();if(ui.t>0)ui.t=Math.min(ui.t,getSim().dur);dirty=true;saveDraft();if(panels!==false){renderLists();renderPanel();renderBand();}renderField();renderBar();renderHead();}
-function doUndo(){if(!undo.length)return;state=JSON.parse(undo.pop());stop();endTool(true);ui.sel=null;if(ui.view==="band"&&!curBand())setView("home");changed();}
+function doUndo(){if(ui.team||!undo.length)return;state=JSON.parse(undo.pop());stop();endTool(true);ui.sel=null;if(ui.view==="band"&&!curBand())setView("home");changed();}
 
 /* ---------- Geometrie und Simulation ---------- */
 function activeRel(p){
@@ -743,6 +746,7 @@ function renderHead(){
   $("btnUndo").disabled=!undo.length;
   if(msg&&msg!==shown&&mob())toast(msg);
   shown=msg;
+  if(ui.team){st.textContent=msg||"Team-Playbook, nur zum Ansehen";st.className="status";$("btnSave").hidden=true;$("btnUndo").disabled=true;return;}
   if(APP){st.textContent=msg||"Playbook ist auf diesem Gerät gespeichert";st.className="status";$("btnSave").hidden=true;return;}
   st.textContent=msg||(dirty?(artReady&&!art?"Dauerhaftes Speichern ist in dieser Ansicht nicht möglich. Änderungen bleiben in diesem Browser.":"Ungespeicherte Änderungen, bisher nur in diesem Browser"):"Alles gespeichert");
   st.className="status"+(dirty?" dirty":"");
@@ -753,8 +757,10 @@ function renderHead(){
 }
 function renderLists(){
   if(mob()&&ui.view!=="home"){$("lists").innerHTML="";return;} /* am Handy nur zeichnen, wenn die Übersicht zu sehen ist */
+  if(ui.team){$("lists").innerHTML=teamLists();return;}
   const play=curPlay(),call=curCall();
-  let h='<section><h2><i style="background:var(--off)"></i>Angriff</h2><div class="tiles">';
+  const top=TEAM&&!!joined(); /* wer einem Team beigetreten ist, findet es zuerst */
+  let h=(top?teamSection():"")+'<section><h2><i style="background:var(--off)"></i>Angriff</h2><div class="tiles">';
   state.off.forEach(p=>{h+='<button class="tile" data-act="selOff" data-id="'+p.id+'" aria-pressed="'+(p.id===play.id)+'">'+mini(p,null)+'<span>'+esc(p.name)+'</span></button>';});
   h+='</div><div class="row"><button class="b sm'+(ui.pick?" on":"")+'" data-act="pick" aria-expanded="'+ui.pick+'">Neuer Spielzug</button></div>';
   if(ui.pick){
@@ -767,6 +773,7 @@ function renderLists(){
   h+='</div><p class="hint">Neue Verteidigung aus Vorlage:</p><div class="row"><select id="preset" aria-label="Vorlage für neue Verteidigung" style="flex:1">';
   Object.keys(PRESETS).forEach(k=>{h+='<option value="'+k+'">'+PRESETS[k].name+'</option>';});
   h+='</select><button class="b sm" data-act="newDef">Anlegen</button></div></section>';
+  if(!top)h+=teamSection();
   h+='<section><h2>Wristbands</h2><div class="list">';
   bands().forEach(b=>{const v=b.versions[b.versions.length-1];
     h+='<button class="item" data-act="bandSel" data-id="'+b.id+'" aria-pressed="'+(ui.view==="band"&&state.curBand===b.id)+'">'+esc(b.name)+' <span class="hint">· '+(b.side==="off"?"Offense":"Defense")+', '+bandItems(b).length+' Einträge'+(v?", "+esc(verLabel(v)):"")+'</span></button>';});
@@ -791,6 +798,11 @@ function rng(f,label,val,min,max,step,unit){
 }
 function renderPanel(){
   const play=curPlay(),call=curCall();let h='<div class="mob"><button class="b sm pri" data-act="sheet" data-s="">Schließen</button></div>';
+  if(ui.team){const t=joined()||{};
+    $("panel").innerHTML=h+'<section><h2><i style="background:var(--off)"></i>'+esc(play.name)+'</h2><p class="hint">Aus dem Team-Playbook '+esc(t.name||"")+', Version '+t.rev+'. Nur zum Ansehen.</p>'+
+      '<div class="row"><button class="b sm" data-act="teamCopy">In mein Playbook kopieren</button><button class="b sm" data-act="teamExit">Zu meinem Playbook</button></div></section>';
+    $("toolbar").hidden=true;$("toolbar").innerHTML="";
+    $("nav").innerHTML='<button class="b" data-act="sheet" data-s="panel">Team-Playbook</button><button class="b pri" data-act="play">Abspielen</button>';return;}
   if(ui.sel!=null&&ui.side==="off"){
     const p=play.players[ui.sel];
     h+='<section><h2><i style="background:var(--off)"></i>Spieler '+esc(p.label)+'</h2>';
@@ -1178,7 +1190,8 @@ function playPause(){
   ui.playing=true;last=performance.now();raf=requestAnimationFrame(tick);renderTime();
 }
 /* Zurück zum Snap und in den Zeichenmodus. Wer das aufruft, zeichnet danach neu. */
-function stop(){ui.playing=false;ui.t=0;if(ui.mode!=="draw"){ui.mode="draw";document.body.dataset.mode="draw";}}
+function stop(){ui.playing=false;ui.t=0;if(ui.team)return; /* Team-Ansicht bleibt beim Abspielen */
+  if(ui.mode!=="draw"){ui.mode="draw";document.body.dataset.mode="draw";}}
 
 /* ---------- Ansichten (am Handy: Übersicht und Spielzug) ---------- */
 const mq=window.matchMedia("(max-width:900px)"),mob=()=>mq.matches;
@@ -1199,7 +1212,7 @@ function goHome(){
   renderAll();
 }
 function onHash(){
-  const v=location.hash==="#spielzug"?"play":location.hash==="#band"&&curBand()?"band":"home";
+  const v=location.hash==="#spielzug"?"play":location.hash==="#band"&&curBand()&&!ui.team?"band":"home";
   pushed=v!=="home";
   if(v===ui.view)return;
   if(v==="home"){endTool(true);stop();setSheet("");ui.warn=false;}
@@ -1212,8 +1225,10 @@ window.ffBack=function(){
   if(ui.warn){ui.warn=false;renderBar();return true;}
   if(ui.pick){ui.pick=false;renderLists();return true;}
   if(ui.view==="band"){goHome();return true;}
+  if(ui.view!=="play"&&ui.team){teamExit();return true;}
+  if(ui.view!=="play"&&ui.tf){ui.tf="";renderLists();return true;}
   if(ui.view!=="play")return false;
-  if(ui.mode==="play"){stop();renderAll();return true;}
+  if(ui.mode==="play"&&!ui.team){stop();renderAll();return true;}
   goHome();return true;
 };
 
@@ -1294,6 +1309,7 @@ function onUp(){
 
 /* ---------- Eingaben ---------- */
 function onField(el){
+  if(ui.team)return;
   const f=el.dataset.f,v=el.value,play=curPlay(),call=curCall();
   $("toast").hidden=true;
   const p=ui.side==="off"&&ui.sel!=null?play.players[ui.sel]:null;
@@ -1342,6 +1358,9 @@ function say(m,un){msg=m;shown=m;renderHead();toast(m,un);}
 /* Playbook-Text ersetzt das Playbook, ein geteilter Link fügt einen Spielzug hinzu */
 function importText(text){
   text=String(text||"").replace(/^\uFEFF/,"").trim();
+  const tm=TEAM&&/^https?:\/\/\S+#team=([\w-]+)$/i.exec(text);
+  if(tm){teamJoin(tm[1],serverUrl(text));return;}
+  teamExit();
   const code=sharedCode(text);
   if(code){takeShared(code);return;}
   let o=null,nv=false;try{const r=JSON.parse(text);nv=r&&+r.v>1;o=normalize(r);}catch(e){}
@@ -1353,6 +1372,7 @@ function importText(text){
 window.ffImport=importText;
 window.ffNote=m=>say(String(m));
 function takeShared(code){
+  teamExit();
   const got=unpack(code);
   if(got==="neu"){say("Dieser Link stammt aus einer neueren Version. Aktualisiere die App oder öffne den Link im Browser.");return;}
   if(!got){say("Der Link ist unvollständig oder beschädigt. Lass ihn dir noch einmal schicken.");return;}
@@ -1374,6 +1394,8 @@ function takeShared(code){
   else say("Spielzug „"+got.play.name+"“ hinzugefügt. Er liegt nur auf diesem Gerät.",true);
 }
 function fromHash(){
+  const tm=TEAM&&/^#team=([\w-]+)$/.exec(location.hash);
+  if(tm){try{history.replaceState(null,"",location.pathname+location.search);}catch(e){}teamJoin(tm[1],apiUrl());return true;}
   const code=sharedCode(location.hash);if(!code)return false;
   try{history.replaceState(null,"",location.pathname+location.search);}catch(e){}
   takeShared(code);return true;
@@ -1414,11 +1436,283 @@ function share(){
   if(navigator.share){navigator.share({title:play.name,url:link}).catch(e=>{if(!e||e.name!=="AbortError")copy();});return;}
   copy();
 }
+/* ---------- Team: Trainer veröffentlichen, Spieler sehen mit Team-Code ----------
+   Das Gerät bleibt der Speicher. Der Server hält nur den veröffentlichten Stand; hochgeladen wird nie von selbst. */
+const TEAM=!window.claude, TEAM_SERVER="", TEAM_SCHEMA=2;
+const TEAM_OK=["play","home","warn","jump","defStep","selOff","selDef","sheet"]; /* was in der Team-Ansicht erlaubt ist */
+let mine=null, mineUndo=null;
+const jget=k=>{try{return JSON.parse(localStorage.getItem(KEY+k));}catch(e){return null;}};
+const jset=(k,v)=>{try{if(v==null)localStorage.removeItem(KEY+k);else localStorage.setItem(KEY+k,JSON.stringify(v));return true;}catch(e){return false;}};
+const konto=()=>{const k=jget("-konto");return k&&k.t&&k.team?k:null;};
+const joined=()=>{const t=jget("-team");return t&&t.code?t:null;};
+const when=s=>{const d=new Date(s*1000),p=n=>String(n).padStart(2,"0");return p(d.getDate())+"."+p(d.getMonth()+1)+"., "+p(d.getHours())+":"+p(d.getMinutes())+" Uhr";};
+const codeFmt=c=>String(c).replace(/^(.{5})(.+)$/,"$1-$2");
+const hsh=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(36);};
+/* Nur der Inhalt geht ans Team, nicht was gerade ausgewählt ist */
+const teamDoc=()=>({v:1,off:state.off,def:state.def,bands:state.bands||[]});
+const TERR={bad_login:"E-Mail oder Passwort stimmen nicht.",bad_pw:"Das Passwort braucht mindestens 10 Zeichen.",bad_email:"Das ist keine gültige E-Mail-Adresse.",
+  email_taken:"Mit dieser E-Mail gibt es schon ein Konto. Melde dich damit an.",bad_invite:"Der Einladungscode stimmt nicht oder ist abgelaufen.",
+  slow_down:"Zu viele Versuche. Bitte später noch einmal.",login_needed:"Die Anmeldung ist abgelaufen. Bitte neu anmelden.",
+  no_team:"Diesen Team-Code gibt es nicht (mehr). Frag deinen Trainer nach dem aktuellen.",offline:"Keine Verbindung zum Team-Server.",
+  no_api:"Unter dieser Adresse läuft kein Team-Server.",no_server:"Bitte die Adresse des Team-Servers eintragen, zum Beispiel playbook.verein.de.",
+  too_large:"Das Playbook ist zu groß für den Team-Server.",bad_name:"Bitte deinen Namen eintragen.",bad_team:"Bitte einen Teamnamen eintragen.",
+  old_app:"Diese App ist älter als die, mit der das Team zuletzt veröffentlicht hat. Bitte erst aktualisieren.",bad_code:"Bitte den Team-Code eintragen."};
+/* Eingabe oder Beitrittslink → Adresse der Schnittstelle; nur verschlüsselt (lokal zum Testen ausgenommen) */
+function serverUrl(s){
+  s=String(s||"").trim().replace(/#.*$/,"");if(!s)return "";
+  if(!/^https?:\/\//i.test(s))s="https://"+s;
+  let u;try{u=new URL(s);}catch(e){return "";}
+  if(u.protocol!=="https:"&&u.hostname!=="127.0.0.1"&&u.hostname!=="localhost")return "";
+  let p=u.pathname;
+  if(!/\.php$/.test(p)){if(/\/[^/.]+$/.test(p))p+="/";p=p.replace(/[^/]*$/,"")+"api.php";}
+  u.pathname=p;u.search="";return u.href;
+}
+function apiUrl(){
+  const k=jget("-konto"),t=joined();
+  return (k&&k.server)||(t&&t.server)||TEAM_SERVER||(/^https?:$/.test(location.protocol)?serverUrl(location.href.replace(/[#?].*$/,"")):"");
+}
+async function api(body,server){
+  if(!server)throw {err:"no_server"};
+  let r,j=null;
+  /* text/plain: so braucht der Browser keine Voranfrage, der Server liest den Text ohnehin als JSON */
+  try{r=await fetch(server,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(body),cache:"no-store"});}catch(e){throw {err:"offline"};}
+  try{j=await r.json();}catch(e){}
+  if(!j||typeof j.ok!=="boolean")throw {err:"no_api"};
+  if(!j.ok)throw j;
+  return j;
+}
+function teamErr(e){
+  const c=(e&&e.err)||"";
+  if(c==="login_needed"){const k=jget("-konto");if(k){k.t="";jset("-konto",k);}ui.tf="";ui.conf=null;}
+  say(TERR[c]||"Das hat nicht geklappt"+(c?" ("+c+")":"")+".");
+  if(c==="login_needed")renderLists();
+}
+function setKonto(r,server){
+  const old=jget("-konto")||{},same=old.server===server&&old.me&&old.me.email===r.me.email;
+  /* rev: auf welchem Team-Stand dieses Gerät aufbaut. -1 heißt: auf keinem, dann fragt das Veröffentlichen nach. */
+  jset("-konto",{server,t:r.t,me:r.me,team:{name:r.team.name,code:r.team.code},rev:same?old.rev:(r.team.rev?-1:0),pub:same?old.pub:"",seen:{rev:r.team.rev,at:r.team.at,by:r.team.by}});
+}
+/* Neu zeichnen, ohne dass getippte Formularwerte verloren gehen */
+function keepForm(){
+  const v={};document.querySelectorAll("#team input").forEach(el=>{v[el.id]=el.value;});
+  renderLists();
+  Object.keys(v).forEach(id=>{const el=$(id);if(el)el.value=v[id];});
+}
+async function teamDo(){
+  if(ui.busy)return;
+  const raw=id=>{const el=$("tf-"+id);return el?el.value:"";},g=id=>raw(id).trim(),f=ui.tf,k=konto();
+  let server=$("tf-server")?serverUrl(g("server")):apiUrl(),r;
+  ui.busy=true;
+  try{
+    if(f==="code"){
+      const v=g("code"),m=/#team=([\w-]+)/.exec(v);
+      if(m&&/^https?:/i.test(v))server=serverUrl(v);
+      await teamJoin(m?m[1]:v,server);return;
+    }
+    if(f==="pw"){await api({a:"passwd",t:k.t,old:raw("old"),new:raw("pw")},k.server);ui.tf="";say("Passwort geändert. Andere Geräte sind abgemeldet.");renderLists();return;}
+    if(f==="del"){r=await api({a:"delete",t:k.t,pw:raw("pw")},k.server);jset("-konto",null);ui.tf="";
+      say(r.team_deleted?"Konto und Team sind gelöscht. Dein Playbook auf diesem Gerät bleibt.":"Konto gelöscht. Das Team besteht mit den anderen Trainern weiter.");renderLists();return;}
+    if(f==="newcode"){r=await api({a:"newcode",t:k.t},k.server);k.team.code=r.team.code;jset("-konto",k);ui.tf="";say("Neuer Team-Code. Der alte gilt ab sofort nicht mehr.");renderLists();return;}
+    if(f==="login")r=await api({a:"login",email:g("email"),pw:raw("pw")},server);
+    else if(f==="new")r=await api({a:"register",email:g("email"),pw:raw("pw"),name:g("name"),team:g("team"),invite:g("key")},server);
+    else if(f==="join")r=await api({a:"join",email:g("email"),pw:raw("pw"),name:g("name"),invite:g("inv")},server);
+    else return;
+    setKonto(r,server);ui.tf="";ui.needKey=false;
+    say(f==="new"?"Team „"+r.team.name+"“ angelegt. Als Nächstes: veröffentlichen und den Beitrittslink an die Spieler schicken."
+      :r.team.rev?"Angemeldet. Das Team hat schon Version "+r.team.rev+". Du kannst sie unter „Team“ laden.":"Angemeldet bei „"+r.team.name+"“.");
+    renderLists();
+  }catch(e){
+    if(f==="new"&&e.err==="bad_invite"&&!ui.needKey){ui.needKey=true;keepForm();say("Auf diesem Server braucht man zum Anlegen eines Teams einen Schlüssel vom Betreiber.");return;}
+    teamErr(e);
+  }finally{ui.busy=false;}
+}
+async function teamJoin(code,server){
+  code=String(code||"").toUpperCase().replace(/[^0-9A-Z]/g,"");
+  try{
+    if(!code)throw {err:"bad_code"};
+    const r=await api({a:"pull",code},server);
+    if(!jset("-team",{server,code,name:r.team.name,rev:r.team.rev,at:r.team.at,by:r.team.by,doc:r.doc})){say("Der Speicher dieses Geräts ist voll. Das Team-Playbook ließ sich nicht ablegen.");return;}
+    ui.tf="";
+    if(r.doc)teamOpen();
+    else{say("Du bist im Team „"+r.team.name+"“. Dein Trainer hat noch nichts veröffentlicht.");renderLists();}
+  }catch(e){teamErr(e);}
+}
+function teamState(t){return t&&t.doc?normalize(Object.assign({},t.doc,{v:1})):null;}
+function teamOpen(){
+  const t=joined();if(!t)return;
+  if(!t.doc){say("Dein Trainer hat noch nichts veröffentlicht.");return;}
+  const n=teamState(t);
+  if(!n){say("Das Team-Playbook stammt aus einer neueren Version der App. Bitte aktualisieren.");return;}
+  if(!ui.team){mine=state;mineUndo=undo;undo=[];}
+  state=n;ui.team=true;document.body.dataset.team="1";jset("-ansicht","team");
+  endTool(true);ui.playing=false;ui.t=0;ui.sel=null;ui.mode="play";document.body.dataset.mode="play";inval();
+  goHome();
+}
+function teamExit(){
+  if(!ui.team)return;
+  state=mine;undo=mineUndo;mine=mineUndo=null;ui.team=false;delete document.body.dataset.team;jset("-ansicht",null);
+  ui.sel=null;inval();goHome();
+}
+async function teamRefresh(quiet){
+  const t=joined();if(!t)return;
+  try{
+    const r=await api({a:"pull",code:t.code},t.server),neu=r.team.rev!==t.rev||!!t.gone;
+    jset("-team",{server:t.server,code:t.code,name:r.team.name,rev:r.team.rev,at:r.team.at,by:r.team.by,doc:r.doc});
+    if(neu&&ui.team){
+      const n=teamState(joined()),co=state.curOff,cd=state.curDef;
+      if(n){if(n.off.some(p=>p.id===co))n.curOff=co;if(n.def.some(c=>c.id===cd))n.curDef=cd;state=n;ui.sel=null;ui.playing=false;ui.t=0;inval();}
+    }
+    if(r.team.rev!==t.rev)say("Team-Playbook aktualisiert: Version "+r.team.rev+".");else if(!quiet)say("Das Team-Playbook ist aktuell (Version "+t.rev+").");
+    if(neu||!quiet)renderAll();
+  }catch(e){
+    if(e.err==="no_team"&&!t.gone){t.gone=true;jset("-team",t);renderLists();}
+    if(!quiet)teamErr(e);
+  }
+}
+/* Trainer: beim Start nachsehen, ob jemand anderes veröffentlicht hat. Geladen wird nichts von selbst. */
+async function teamCheck(){
+  const k=konto();if(!k)return;
+  try{const r=await api({a:"head",t:k.t},k.server);k.seen={rev:r.team.rev,at:r.team.at,by:r.team.by};k.team={name:r.team.name,code:r.team.code};jset("-konto",k);if(!ui.tf)renderLists();}
+  catch(e){if(e.err==="login_needed"){k.t="";jset("-konto",k);renderLists();}}
+}
+async function teamPublish(force){
+  const k=konto();if(!k||ui.busy)return;
+  const json=JSON.stringify(teamDoc());
+  ui.busy=true;
+  try{
+    const r=await api({a:"publish",t:k.t,doc:JSON.parse(json),base:k.rev,schema:TEAM_SCHEMA,force:!!force},k.server);
+    k.rev=r.team.rev;k.pub=hsh(json);k.seen={rev:r.team.rev,at:r.team.at,by:r.team.by};jset("-konto",k);ui.conf=null;
+    say("Veröffentlicht: Version "+r.team.rev+". Spieler sehen sie beim nächsten Öffnen.");renderLists();
+  }catch(e){
+    if(e.err==="conflict"&&e.team){k.seen={rev:e.team.rev,at:e.team.at,by:e.team.by};jset("-konto",k);ui.conf=k.seen;renderLists();
+      say("Nicht veröffentlicht: Das Team hat inzwischen einen anderen Stand. Unter „Team“ kannst du entscheiden.");}
+    else teamErr(e);
+  }finally{ui.busy=false;}
+}
+async function teamLoad(){
+  const k=konto();if(!k||ui.busy)return;
+  ui.busy=true;
+  try{
+    const r=await api({a:"pull",t:k.t},k.server),n=r.doc&&normalize(Object.assign({},r.doc,{v:1}));
+    if(!r.doc){say("Das Team hat noch nichts veröffentlicht.");return;}
+    if(!n){say("Der Team-Stand stammt aus einer neueren Version der App. Bitte aktualisieren.");return;}
+    jset("-vorher",{savedAt:Date.now(),state}); /* der eigene Stand bleibt unter „Sichern“ abrufbar */
+    stop();endTool(true);ui.sel=null;ui.link="";undo=[];state=n;ui.conf=null;
+    k.rev=r.team.rev;k.pub=hsh(JSON.stringify(teamDoc()));k.seen={rev:r.team.rev,at:r.team.at,by:r.team.by};jset("-konto",k);
+    changed();
+    say("Team-Stand geladen: Version "+r.team.rev+". Dein vorheriger Stand lässt sich unter „Sichern“ zurückholen.");
+  }catch(e){teamErr(e);}finally{ui.busy=false;}
+}
+function teamShare(){
+  const k=konto();if(!k)return;
+  const link=k.server.replace(/api\.php$/,"")+"#team="+k.team.code,title="Playbook "+k.team.name;
+  const shown_=()=>{ui.tlink=link;renderLists();say("Der Beitrittslink steht unter „Team“ und kann von dort kopiert werden.");};
+  if(window.AndroidApp&&AndroidApp.share){AndroidApp.share(title,link);return;}
+  const copy=()=>{try{navigator.clipboard.writeText(link).then(()=>say("Beitrittslink kopiert."),shown_);}catch(e){shown_();}};
+  if(navigator.share){navigator.share({title,url:link}).catch(e=>{if(!e||e.name!=="AbortError")copy();});return;}
+  copy();
+}
+function teamAct(a,el){
+  const k=konto();
+  switch(a){
+    case "teamForm":ui.tf=el.dataset.k||"";ui.conf=null;ui.inv="";ui.tlink="";renderLists();{const f=document.querySelector("#team input");if(f&&ui.tf)f.focus();}return;
+    case "teamDo":teamDo();return;
+    case "teamOpen":teamOpen();return;
+    case "teamExit":teamExit();return;
+    case "teamRefresh":teamRefresh(false);return;
+    case "teamLeave":teamExit();jset("-team",null);ui.tf="";say("Team verlassen. Das Team-Playbook ist von diesem Gerät entfernt.");renderLists();return;
+    case "teamCopy":{const code=pack(curPlay(),curCall());teamExit();takeShared(code);return;}
+    case "teamBandPdf":{const b=bands().find(x=>x.id===el.dataset.id);if(b&&b.versions.length)bandPdf(b,b.versions.length-1);return;}
+    case "teamPublish":teamPublish(false);return;
+    case "teamForce":teamPublish(true);return;
+    case "teamLoad":teamLoad();return;
+    case "teamShare":teamShare();return;
+    case "teamInvite":if(k)api({a:"invite",t:k.t},k.server).then(r=>{ui.inv=r.invite;renderLists();},teamErr);return;
+    case "teamLogout":if(k)api({a:"logout",t:k.t},k.server).catch(()=>{});jset("-konto",null);ui.tf="";ui.conf=null;say("Abgemeldet. Dein Playbook auf diesem Gerät bleibt.");renderLists();return;
+  }
+}
+function teamSection(){
+  if(!TEAM)return "";
+  const k=konto(),t=joined(),old=jget("-konto"),needServer=!apiUrl();
+  const inp=(id,label,type,extra)=>'<label class="f"><span>'+label+'</span><input type="'+(type||"text")+'" id="tf-'+id+'" '+(extra||"")+'><i></i></label>';
+  const srv=needServer?inp("server","Team-Server","url",'placeholder="playbook.verein.de" autocapitalize="off" autocomplete="url"'):"";
+  const mail=inp("email","E-Mail","email",'autocomplete="username" autocapitalize="off" value="'+esc((old&&old.me&&old.me.email)||"")+'"');
+  const go=(label)=>'<div class="row"><button class="b sm pri" data-act="teamDo">'+label+'</button><button class="b sm" data-act="teamForm" data-k="">Abbrechen</button></div>';
+  let h='<section id="team"><h2>Team</h2>';
+  if(t){
+    h+='<p class="hint"><b>'+esc(t.name)+'</b> · '+(t.doc?"Version "+t.rev+" vom "+when(t.at)+(t.by?" von "+esc(t.by):""):"noch nichts veröffentlicht")+'</p>'+
+       (t.gone?'<p class="hint act">Der Team-Code gilt nicht mehr. Frag deinen Trainer nach dem neuen Link. Der letzte Stand bleibt hier lesbar.</p>':"")+
+       '<div class="row"><button class="b sm pri" data-act="teamOpen"'+(t.doc?"":" disabled")+'>Team-Playbook öffnen</button><button class="b sm" data-act="teamRefresh">Aktualisieren</button><button class="b sm" data-act="teamLeave">Team verlassen</button></div>';
+  }
+  if(k){
+    const cur=hsh(JSON.stringify(teamDoc())),same=cur===k.pub,s=k.seen||{rev:0},based=k.rev===s.rev;
+    h+='<p class="hint"><b>'+esc(k.team.name)+'</b> · angemeldet als '+esc(k.me.name)+'</p>';
+    if(ui.conf){
+      h+='<p class="hint act"><b>'+esc(ui.conf.by||"Jemand")+' hat Version '+ui.conf.rev+' veröffentlicht ('+when(ui.conf.at)+').</b> Dein Playbook baut nicht darauf auf. Veröffentlichst du trotzdem, ersetzt dein Stand diesen für alle. Beim Laden wird dein Stand vorher beiseitegelegt.</p>'+
+         '<div class="row"><button class="b sm pri" data-act="teamLoad">Team-Stand laden</button><button class="b sm" data-act="teamForce">Trotzdem veröffentlichen</button><button class="b sm" data-act="teamForm" data-k="">Abbrechen</button></div>';
+    }else if(ui.tf==="pw")h+=inp("old","Altes Passwort","password",'autocomplete="current-password"')+inp("pw","Neues Passwort","password",'autocomplete="new-password"')+go("Passwort ändern");
+    else if(ui.tf==="del")h+='<p class="hint act">Löscht dein Trainer-Konto. Bist du der letzte Trainer, verschwinden auch das Team und sein veröffentlichtes Playbook für alle Spieler.</p>'+inp("pw","Passwort zur Bestätigung","password",'autocomplete="current-password"')+go("Konto löschen");
+    else if(ui.tf==="newcode")h+='<p class="hint act">Mit einem neuen Code kommt niemand mehr mit dem alten Link an das Playbook. Alle Spieler brauchen dann den neuen Link.</p>'+go("Neuen Code erzeugen");
+    else{
+      h+='<p class="hint">'+(!s.rev?"Noch nichts veröffentlicht. Spieler sehen erst etwas, wenn du veröffentlichst."
+          :based?"Veröffentlicht: Version "+s.rev+" vom "+when(s.at)+" von "+esc(s.by)+". "+(same?"Das Team sieht deinen aktuellen Stand.":"Deine Änderungen seitdem sieht das Team noch nicht.")
+          :"Team-Stand: Version "+s.rev+" vom "+when(s.at)+" von "+esc(s.by)+". Dein Playbook hier baut nicht darauf auf.")+'</p>'+
+         '<div class="row"><button class="b sm pri" data-act="teamPublish"'+(based&&same&&s.rev?" disabled":"")+'>Für Team veröffentlichen</button>'+(!based?'<button class="b sm" data-act="teamLoad">Team-Stand laden</button>':"")+'</div>'+
+         '<p class="hint">Team-Code für Spieler: <b style="font-family:monospace;letter-spacing:.05em">'+esc(codeFmt(k.team.code))+'</b>. Spieler brauchen kein Konto.</p>'+
+         '<div class="row"><button class="b sm" data-act="teamShare">Beitrittslink teilen</button></div>'+
+         (ui.tlink?'<label class="f"><span>Link</span><input type="text" readonly value="'+esc(ui.tlink)+'" onfocus="this.select()"><i></i></label>':"")+
+         (ui.inv?'<p class="hint act">Einmal-Code für einen weiteren Trainer: <b style="font-family:monospace">'+esc(ui.inv)+'</b>. Sieben Tage gültig. Er gibt ihn unter „Team“ → „Als Trainer einem Team beitreten“ ein.</p>':"")+
+         '<details><summary>Konto und Team verwalten</summary><div class="row" style="margin-top:8px">'+
+         (based?'<button class="b sm" data-act="teamLoad"'+(s.rev?"":" disabled")+'>Team-Stand laden</button>':"")+
+         '<button class="b sm" data-act="teamInvite">Weiteren Trainer einladen</button><button class="b sm" data-act="teamForm" data-k="newcode">Neuen Team-Code erzeugen</button>'+
+         '<button class="b sm" data-act="teamForm" data-k="pw">Passwort ändern</button><button class="b sm" data-act="teamLogout">Abmelden</button><button class="b sm" data-act="teamForm" data-k="del">Konto löschen</button></div></details>';
+    }
+  }else if(ui.tf==="code")h+=srv+inp("code","Team-Code oder Link","text",'autocapitalize="characters" autocomplete="off" placeholder="ABCDE-FGHIJ"')+go("Beitreten");
+  else if(ui.tf==="login")h+=srv+mail+inp("pw","Passwort","password",'autocomplete="current-password"')+go("Anmelden")+'<p class="hint">Passwort vergessen? Der Betreiber des Team-Servers kann es zurücksetzen.</p>';
+  else if(ui.tf==="new")h+=srv+inp("team","Teamname","text",'maxlength="60"')+inp("name","Dein Name","text",'maxlength="40" autocomplete="name"')+mail+inp("pw","Passwort (mindestens 10 Zeichen)","password",'autocomplete="new-password"')+
+      (ui.needKey?inp("key","Schlüssel vom Betreiber","text",'autocomplete="off"'):"")+go("Team anlegen")+'<p class="hint">Gespeichert werden dein Name, deine E-Mail und das veröffentlichte Playbook. Über Spieler wird nichts gespeichert.</p>';
+  else if(ui.tf==="join")h+=srv+inp("inv","Einmal-Code vom Trainer","text",'autocapitalize="characters" autocomplete="off"')+inp("name","Dein Name","text",'maxlength="40" autocomplete="name"')+mail+inp("pw","Passwort (mindestens 10 Zeichen)","password",'autocomplete="new-password"')+go("Beitreten");
+  else{
+    h+=(old&&old.team&&!old.t?'<p class="hint act">Die Anmeldung bei „'+esc(old.team.name)+'“ ist abgelaufen.</p>':"")+
+       (t?"":'<p class="hint">Trainer veröffentlichen das Playbook, Spieler sehen es mit einem Team-Code – ohne Konto.</p><div class="row"><button class="b sm pri" data-act="teamForm" data-k="code">Mit Team-Code beitreten</button></div>')+
+       '<div class="row"><button class="b sm" data-act="teamForm" data-k="login">Als Trainer anmelden</button><button class="b sm" data-act="teamForm" data-k="new">Neues Team anlegen</button></div>'+
+       '<div class="row"><button class="b sm" data-act="teamForm" data-k="join">Als Trainer einem Team beitreten</button></div>';
+  }
+  return h+'</section>';
+}
+/* Übersicht in der Team-Ansicht: nur ansehen */
+function teamLists(){
+  const t=joined()||{},play=curPlay(),call=curCall();
+  let h='<section id="team"><h2>Team '+esc(t.name||"")+'</h2><p class="hint act">Version '+t.rev+' vom '+when(t.at)+(t.by?' von '+esc(t.by):"")+'. Nur zum Ansehen.</p>'+
+    '<div class="row"><button class="b sm" data-act="teamRefresh">Aktualisieren</button><button class="b sm" data-act="teamExit">Zu meinem Playbook</button></div></section>'+
+    '<section><h2><i style="background:var(--off)"></i>Angriff</h2><div class="tiles">';
+  state.off.forEach(p=>{h+='<button class="tile" data-act="selOff" data-id="'+p.id+'" aria-pressed="'+(p.id===play.id)+'">'+mini(p,null)+'<span>'+esc(p.name)+'</span></button>';});
+  h+='</div></section>';
+  if(state.def.length){
+    h+='<section><h2><i style="background:var(--def)"></i>Verteidigung</h2><div class="tiles">';
+    state.def.forEach(c=>{h+='<button class="tile" data-act="selDef" data-id="'+c.id+'" aria-pressed="'+(!!call&&c.id===call.id)+'">'+mini(null,c)+'<span>'+esc(c.name)+'</span></button>';});
+    h+='</div></section>';
+  }
+  const bs=bands().filter(b=>b.versions.length);
+  if(bs.length){
+    h+='<section><h2>Wristbands</h2><p class="hint">Vergleiche den Aufdruck auf deiner Karte mit dieser Angabe. Stimmt er nicht, ist deine Karte veraltet.</p>';
+    bs.forEach(b=>{const v=b.versions[b.versions.length-1];h+='<div class="row"><span style="flex:1"><b>'+esc(b.name)+'</b> · '+esc(verLabel(v))+'</span><button class="b sm" data-act="teamBandPdf" data-id="'+b.id+'">PDF</button></div>';});
+    h+='</section>';
+  }
+  return h;
+}
+function teamStart(){
+  if(!TEAM)return;
+  if(jget("-ansicht")==="team"&&joined()&&joined().doc)teamOpen();
+  teamRefresh(true);teamCheck();
+}
 function setDef(id){endTool(true);if(ui.side==="def")ui.sel=null;state.curDef=id||null;changed();}
 function clone(o,name){const c=JSON.parse(JSON.stringify(o));c.id=uid();c.name=name;return c;}
 function act(a,el){
   const play=curPlay(),call=curCall(),p=ui.side==="off"&&ui.sel!=null?play.players[ui.sel]:null;
+  if(ui.team&&TEAM_OK.indexOf(a)<0&&a.indexOf("team")!==0)return;
   msg="";shown="";
+  if(a.indexOf("team")===0){teamAct(a,el);return;}
   if(a==="sheet"&&ui.view==="band")return;
   if(a==="sheet"){setSheet(ui.sheet===el.dataset.s?"":el.dataset.s,el.dataset.top);return;}
   if(["play","draw","home","jump","selOff","selDef","newOff","newDef","dupOff","dupDef","delOff","delDef","toolRoute","toolOpt","mirror","useBest"].indexOf(a)>=0)setSheet("");
@@ -1472,7 +1766,8 @@ function act(a,el){
     case "bandVerDel":{const b=curBand(),i=+el.dataset.i;if(!b||!b.versions[i])return;pushUndo();const v=b.versions.splice(i,1)[0];changed();toast("Version v"+v.n+" gelöscht.",true);return;}
     case "bandDel":{const b=curBand();if(!b)return;pushUndo();state.bands=bands().filter(x=>x!==b);state.curBand=null;goHome();changed();toast("Band „"+b.name+"“ gelöscht.",true);return;}
     case "fileIn":$("fileIn").click();return;
-    case "restore":{let o=null;try{o=normalize(JSON.parse(localStorage.getItem(KEY+"-vorher")).state);}catch(e){}
+    case "restore":{{const k=konto();if(k){k.rev=-1;jset("-konto",k);}} /* der alte Stand baut auf keinem Team-Stand auf */
+      let o=null;try{o=normalize(JSON.parse(localStorage.getItem(KEY+"-vorher")).state);}catch(e){}
       if(!o){say("Es gibt keinen früheren Stand mehr.");return;}
       const cur=JSON.stringify({savedAt:Date.now(),state});pushUndo();stop();endTool(true);ui.sel=null;state=o;changed();
       try{localStorage.setItem(KEY+"-vorher",cur);}catch(e){}
@@ -1517,7 +1812,7 @@ function start(hot){
     msg="Das gespeicherte Playbook ließ sich nicht anzeigen. Es wurde beiseitegelegt, geladen sind die Beispiele.";renderHead();
   }
   if(loadMsg){msg=loadMsg;renderHead();}
-  fromHash();
+  fromHash();teamStart();
   window.addEventListener("hashchange",()=>{if(!fromHash())onHash();});
   document.addEventListener("change",e=>{const el=e.target;if(el.id!=="fileIn"||!el.files[0])return;
     const f=el.files[0];el.value="";
@@ -1534,12 +1829,13 @@ function start(hot){
     if(el.id==="scrub"){ui.playing=false;endTool(true);setMode("play");ui.t=+el.value;renderField();renderTime();return;}
     if(el.id==="defSel"){setDef(el.value);return;}
     if(el.id==="rate"){ui.rate=+el.value;return;}
-    if(el.dataset&&el.dataset.f){if(!inputSnap)inputSnap=JSON.stringify(state);onField(el);}
+    if(el.dataset&&el.dataset.f&&!ui.team){if(!inputSnap)inputSnap=JSON.stringify(state);onField(el);}
   });
   document.addEventListener("change",e=>{if(e.target.dataset&&e.target.dataset.f&&inputSnap){pushUndo(inputSnap);inputSnap=null;renderHead();}});
   document.addEventListener("keydown",e=>{
     const tag=(e.target.tagName||"").toLowerCase(),typing=tag==="input"&&e.target.type==="text"||tag==="textarea"||tag==="select";
     if((e.key==="Enter"||e.key==="Escape")&&ui.tool){endTool();e.preventDefault();return;}
+    if(e.key==="Enter"&&e.target.id&&e.target.id.indexOf("tf-")===0){teamDo();e.preventDefault();return;}
     if(e.key==="Escape"&&ui.sheet){setSheet("");return;}
     if(typing)return;
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){doUndo();e.preventDefault();}

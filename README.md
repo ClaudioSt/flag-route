@@ -48,9 +48,50 @@ Verteidigung mit Manndeckung, Zonen und Rusher, beides zusammen als Simulation.
 - Annahmen: Die Fenstermaße (ca. 120 × 63 mm, ca. 100 × 57 mm) sind Richtwerte, keine Herstellerangaben.
   Höchstens 8 Diagramme pro Karte, weil kleinere Felder am Handgelenk nicht mehr lesbar sind; mehr Einträge ergeben mehrere Karten.
 
+## Team
+
+Trainer veröffentlichen ihr Playbook auf einem eigenen Server, Spieler sehen es mit einem Team-Code, ohne Konto.
+Das Gerät bleibt der Speicher: Hochgeladen wird nur über den Knopf „Für Team veröffentlichen“, geladen wird nie von selbst.
+
+- **Trainer:** Konto mit E-Mail und Passwort. Ein Team kann jeder anlegen (begrenzt auf 5 pro Tag und Anschluss).
+  Weitere Trainer kommen mit einem Einmal-Code dazu.
+- **Spieler:** Beitrittslink oder Team-Code. Das Team-Playbook liegt als eigene, schreibgeschützte Kopie auf dem Gerät
+  und ist damit auch ohne Netz lesbar. „In mein Playbook kopieren“ übernimmt einen Spielzug zum eigenen Bearbeiten.
+- **Zwei Trainer gleichzeitig:** Veröffentlicht wird nur auf dem Stand, den das Gerät kennt. Sonst fragt die Seite nach,
+  statt zu überschreiben. Die letzten 20 veröffentlichten Stände bleiben auf dem Server.
+- **Gespeichert wird:** Name und E-Mail der Trainer, Passwort als Hash, das veröffentlichte Playbook. Über Spieler nichts.
+  Zugriffe zählt der Server nur als gesalzenen Hash, um Rateversuche zu bremsen.
+
+### Server einrichten (Webhosting mit PHP, z. B. Plesk)
+
+Voraussetzung: PHP ab 8.1 mit PDO-SQLite und HTTPS.
+
+1. `./pages.sh` ausführen. Es packt `flag-playbook-site.zip` mit Seite, Schriften und `api.php`.
+2. Den Inhalt in das Web-Verzeichnis der Domain hochladen (bei Plesk `httpdocs`).
+3. `https://deine-domain/api.php?selftest` aufrufen. Steht dort `"ok":true`, läuft alles. Jeder Punkt mit `false` nennt, was fehlt.
+4. Beim ersten Aufruf entsteht **neben** dem Web-Verzeichnis der Ordner `flagplaybook-data` mit Datenbank und `config.php`.
+   Dieser Ordner gehört in die Datensicherung.
+
+In `flagplaybook-data/config.php` stehen:
+
+- `signup`: `open` (jeder kann ein Team anlegen) oder `key` (nur mit dem `invite_key` darunter).
+- `admin_key`: nur für den Betreiber. Damit lässt sich ein vergessenes Passwort neu setzen:
+
+      curl -d '{"a":"reset","admin":"ADMIN_KEY","email":"trainer@verein.de","new":"neues-passwort"}' https://deine-domain/api.php
+
+`config.php` und die Datenbank nie weitergeben und nie einchecken.
+
+Für die App lässt sich die Adresse beim Bauen fest einbauen: `TEAM_SERVER=https://deine-domain/api.php android/build.sh`.
+Ohne das fragt die App einmal nach der Adresse; ein eingefügter Beitrittslink bringt sie mit.
+
+Wer den Server betreibt, verarbeitet personenbezogene Daten der Trainer (Name, E-Mail) und braucht dafür eine
+Datenschutzerklärung auf der Seite; das Webhosting schreibt zusätzlich eigene Zugriffsprotokolle.
+
 ## Tests
 
     node tests/smoke.js
+    node tests/api.js        # Team-Server (braucht PHP mit SQLite); mit Adresse als Argument gegen den echten Server
+    node tests/team.js       # Team-Funktion von der Seite aus: Trainer, Spieler, Konflikt
 
 Spielt die wichtigsten Bedienwege in einem emulierten Handy durch (Playwright mit Chromium) und endet mit Code 1,
 wenn eine Erwartung nicht stimmt. Vor jedem Push ausführen.
@@ -59,7 +100,7 @@ wenn eine Erwartung nicht stimmt. Vor jedem Push ausführen.
 
 Voraussetzungen: JDK, Android SDK mit `platforms;android-34` und `build-tools;34.0.0`.
 
-    ANDROID_SDK=/pfad/zum/sdk VERSION_CODE=4 VERSION_NAME=0.4 android/build.sh
+    ANDROID_SDK=/pfad/zum/sdk VERSION_CODE=5 VERSION_NAME=0.5 android/build.sh
 
 Ergebnis: `FlagPlaybook.apk` im Projektordner.
 

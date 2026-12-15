@@ -5,3 +5,10 @@ android/assets/index.html
 *.idsig
 # Signaturschlüssel: gehört nicht ins Repository, getrennt aufbewahren
 android/keystore.jks
+
+# Server: Daten und Schlüssel nie einchecken
+flagplaybook-data/
+server/config.php
+*.sqlite
+flag-playbook-site.zip
+out-site/

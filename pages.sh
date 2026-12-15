@@ -11,4 +11,7 @@ grep -q 'href="fonts.css"' docs/index.html
 grep -q '<script type="application/json" id="playbook-data">null</script>' docs/index.html
 cp android/assets/fonts.css docs/fonts.css
 rm -rf docs/fonts && cp -r android/assets/fonts docs/fonts
-echo "docs/ aktualisiert"
+# Paket für den eigenen Server: Seite, Schriften und Team-Server in einem Ordner zum Hochladen
+rm -rf out-site && mkdir -p out-site && cp -r docs/. out-site/ && cp server/api.php out-site/
+(cd out-site && rm -f ../flag-playbook-site.zip && zip -q -r ../flag-playbook-site.zip .) && rm -rf out-site
+echo "docs/ aktualisiert, flag-playbook-site.zip gepackt"

@@ -7,6 +7,8 @@ rm -rf out && mkdir -p out/classes out/dex
 # App-Variante der Seite erzeugen: gleiche Datei, nur mit eingebauten statt geladenen Schriften
 sed 's#<link rel="stylesheet" href="https://fonts.googleapis.com[^>]*>#<link rel="stylesheet" href="fonts.css">#' ../index.html > assets/index.html
 grep -q 'href="fonts.css"' assets/index.html
+# Optional: Adresse des Team-Servers fest einbauen, z. B. TEAM_SERVER=https://playbook.verein.de/api.php
+if [ -n "$TEAM_SERVER" ]; then sed -i "s#TEAM_SERVER=\"\"#TEAM_SERVER=\"$TEAM_SERVER\"#" assets/index.html; grep -q "TEAM_SERVER=\"$TEAM_SERVER\"" assets/index.html; fi
 "$BT/aapt2" compile --dir res -o out/res.zip
 "$BT/aapt2" link -o out/base.apk -I "$JAR" --manifest AndroidManifest.xml -A assets out/res.zip \
   --min-sdk-version 24 --target-sdk-version 34 --version-code "${VERSION_CODE:-1}" --version-name "${VERSION_NAME:-0.1}"
