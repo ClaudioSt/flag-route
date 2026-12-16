@@ -21,6 +21,13 @@ public class Bridge {
         activity.runOnUiThread(new UiTask(activity, UiTask.SHARE, title, link));
     }
 
+    /** Öffnet einen https-Link (Video zu einem Spielzug) im Browser oder in der passenden App. */
+    @JavascriptInterface
+    public void open(String url) {
+        if (url == null || !url.startsWith("https://")) return;
+        activity.runOnUiThread(new UiTask(activity, UiTask.OPEN, url, null));
+    }
+
     @JavascriptInterface
     public void saveFile(String name, String text) {
         activity.runOnUiThread(new UiTask(activity, UiTask.SAVE, name, text));

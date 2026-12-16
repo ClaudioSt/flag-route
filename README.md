@@ -48,6 +48,12 @@ Verteidigung mit Manndeckung, Zonen und Rusher, beides zusammen als Simulation.
 - Annahmen: Die Fenstermaße (ca. 120 × 63 mm, ca. 100 × 57 mm) sind Richtwerte, keine Herstellerangaben.
   Höchstens 8 Diagramme pro Karte, weil kleinere Felder am Handgelenk nicht mehr lesbar sind; mehr Einträge ergeben mehrere Karten.
 
+## Videos
+
+Zu jedem Spielzug lassen sich bis zu fünf Video-Links hinterlegen (nur https, zum Beispiel YouTube „nicht gelistet“ oder
+eine Cloud-Freigabe). Die Videos selbst liegen beim jeweiligen Dienst; gespeichert wird nur der Link. Die Links gehen mit
+der Playbook-Datei und mit dem Veröffentlichen ans Team, nicht aber mit einem geteilten Spielzug-Link.
+
 ## Team
 
 Trainer veröffentlichen ihr Playbook auf einem eigenen Server, Spieler sehen es mit einem Team-Code, ohne Konto.
@@ -103,7 +109,7 @@ wenn eine Erwartung nicht stimmt. Vor jedem Push ausführen.
 
 Voraussetzungen: JDK, Android SDK mit `platforms;android-34` und `build-tools;34.0.0`.
 
-    ANDROID_SDK=/pfad/zum/sdk VERSION_CODE=6 VERSION_NAME=0.6 android/build.sh
+    ANDROID_SDK=/pfad/zum/sdk VERSION_CODE=7 VERSION_NAME=0.7 android/build.sh
 
 Ergebnis: `FlagPlaybook.apk` im Projektordner.
 

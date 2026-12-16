@@ -3,6 +3,7 @@ package de.flagplaybook.app;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -55,6 +56,11 @@ public class MainActivity extends Activity {
     }
 
     /** Link an eine andere App weitergeben (Messenger, Mail). Läuft auf dem UI-Thread. */
+    void open(String url) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
+        catch (ActivityNotFoundException e) { /* kein Browser eingerichtet: nichts zu tun */ }
+    }
+
     void share(String title, String link) {
         Intent i = new Intent(Intent.ACTION_SEND);
         i.setType("text/plain");

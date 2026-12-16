@@ -119,6 +119,26 @@ const ok=(cond,what)=>{console.log((cond?'ok   ':'FAIL ')+what);if(!cond)failed+
   await dp.goto(URL_);await dp.locator('.tile').nth(1).click();await dp.locator('#btnPlay').click();await dp.waitForTimeout(400);
   ok(await dp.locator('#lists').isVisible()&&await dp.locator('#panel').isVisible()&&await dp.locator('#btnDraw').isVisible(),'Desktop: drei Spalten, Abspielen läuft');
 
+  /* Video-Links */
+  await dp.locator('#btnDraw').click();
+  const dst=()=>dp.evaluate(()=>JSON.parse(localStorage.getItem('ffpb-draft-v1')).state);
+  const codeBefore=await dp.evaluate(()=>location.hash);
+  await dp.fill('#vidUrl','javascript:alert(1)');await dp.click('[data-act=vidAdd]');
+  ok(!((await dst()).off[1].videos),'Video-Link: nur https wird angenommen');
+  await dp.fill('#vidUrl','youtu.be/abc123');await dp.fill('#vidTitle','Training <b>');await dp.click('[data-act=vidAdd]');
+  const vv=(await dst()).off[1].videos;
+  ok(vv&&vv.length===1&&vv[0].url==='https://youtu.be/abc123'&&await dp.locator('#vids [data-act=vid]').innerText()==='▶ Training <b>','Video-Link hinzugefügt, Knopf unter dem Feld');
+  await dp.evaluate(()=>{window.__o=[];window.open=u=>{window.__o.push(u);return {};};});
+  await dp.locator('#vids [data-act=vid]').click();
+  ok((await dp.evaluate(()=>window.__o)).join()==='https://youtu.be/abc123','Knopf öffnet den Link');
+  await dp.reload();
+  ok(((await dst()).off[1].videos||[]).length===1,'Video-Link übersteht das Neuladen');
+  await dp.evaluate(()=>window.ffImport(JSON.stringify({v:1,off:[{id:'a',name:'X',players:[0,1,2,3,4].map(i=>({label:'P',x:3+i*4,y:0})),videos:[{url:'javascript:alert(1)'},{url:'http://unsicher.example/x'},{url:'https://ok.example/v',title:7},1,2,3,4]}],def:[]})));
+  const iv=(await dst()).off[0].videos;
+  ok(iv.length===1&&iv[0].url==='https://ok.example/v','eingelesene Video-Links werden geprüft');
+  await dp.locator('.tile').first().click();await dp.click('[data-act=vidDel]');
+  ok(!((await dst()).off[0].videos),'Video-Link entfernen');
+
   ok(errs.length===0,'keine Skriptfehler'+(errs.length?': '+errs.join(' | '):''));
   await b.close();
   console.log(failed?failed+' Erwartung(en) nicht erfüllt':'Alles in Ordnung');

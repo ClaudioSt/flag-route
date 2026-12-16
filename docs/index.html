@@ -101,6 +101,7 @@ textarea{width:100%;height:90px;font:12px/1.3 ui-monospace,monospace;resize:vert
 .chips .wchip.on{background:var(--warn);color:var(--panel)}
 #warns{display:flex;flex-direction:column;gap:4px}
 #warns[hidden]{display:none}
+#vids{padding:2px 0}#vids[hidden]{display:none}
 #warns button,#warns span{all:unset;font-size:14px;color:var(--warn);font-weight:500;padding:3px 0}
 #warns button{cursor:pointer;-webkit-tap-highlight-color:transparent;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--warn) 45%,transparent);text-underline-offset:3px}
 body[data-mode="draw"] #btnDraw{display:none}
@@ -243,6 +244,23 @@ function normPts(a,p){
   return (Array.isArray(a)?a:[]).slice(0,40).filter(q=>q&&isFinite(num(q.x,NaN,-99,99))&&isFinite(num(q.y,NaN,-99,99)))
     .map(q=>({x:clamp(p.x+(+q.x),.5,24.5)-p.x,y:clamp(p.y+(+q.y),YMIN+.5,YMAX-.5)-p.y}));
 }
+/* Video-Links zu einem Spielzug: nur https, höchstens fünf */
+function safeUrl(v){
+  v=String(v==null?"":v).trim();if(!v||v.length>300)return "";
+  if(!/^[a-z][a-z0-9+.-]*:/i.test(v))v="https://"+v;
+  let u;try{u=new URL(v);}catch(e){return "";}
+  return u.protocol==="https:"&&u.hostname.indexOf(".")>0&&u.href.length<=300?u.href:"";
+}
+function normVids(v){
+  return (Array.isArray(v)?v:[]).slice(0,5).map(x=>({url:safeUrl(x&&x.url),title:String((x&&x.title)||"").slice(0,40)})).filter(x=>x.url);
+}
+const vidName=v=>v.title||new URL(v.url).hostname.replace(/^www\./,"");
+function openUrl(u){
+  u=safeUrl(u);if(!u)return;
+  if(window.AndroidApp&&AndroidApp.open){AndroidApp.open(u);return;}
+  let w=null;try{w=window.open(u,"_blank","noopener");}catch(e){}
+  if(!w&&window.claude)say("Der Link lässt sich in dieser Ansicht nicht öffnen: "+u);
+}
 function normalize(o){
   if(!o||typeof o!=="object"||!Array.isArray(o.off)||+o.v>1)return null;
   const ids={},id=v=>{v=String(v||"");if(!/^[\w-]{1,24}$/.test(v))v=uid(); /* ids landen in Attributen */
@@ -265,6 +283,7 @@ function normalize(o){
           if(num(q.play,-1,-1,99)===k)r.play=r.options.length;
           r.options.push(n);});
         return r;})});
+    const vids=normVids(p.videos);if(vids.length)off[off.length-1].videos=vids;
   });
   if(!off.length)return null;
   const def=[];
@@ -726,7 +745,7 @@ function shell(){
   '<button class="b pri" data-act="save" id="btnSave">Speichern</button></header>'+
   '<main><aside class="left" id="lists"></aside>'+
   '<div class="center"><div class="stage"><svg id="field" viewBox="0 '+(-YMAX)+' 25 '+(YMAX-YMIN)+'" role="img" aria-label="Spielfeld mit Angriff und Verteidigung"></svg><div id="toolbar" hidden></div></div>'+
-  '<div class="chips" id="chips"></div><div id="warns" hidden></div>'+
+  '<div class="chips" id="chips"></div><div id="warns" hidden></div><div class="row" id="vids" hidden></div>'+
   '<div class="transport"><button class="b pri" data-act="play" id="btnPlay">Abspielen</button>'+
   '<button class="b" data-act="draw" id="btnDraw">Zeichnen</button>'+
   '<input type="range" id="scrub" min="0" max="1" step="0.01" value="0" aria-label="Zeitpunkt">'+
@@ -845,6 +864,10 @@ function renderPanel(){
   else h+=rng("throwAt","Wurf nach",play.throw.at,0.5,7.5,0.1,"s");
   h+='<label class="f"><span>Beste Station</span><span><input type="checkbox" id="f-showBest" data-f="showBest"'+(state.showBest!==false?" checked":"")+'> im Feld hervorheben</span><i></i></label>';
   h+='<div class="row">'+(state.showBest!==false&&call?'<button class="b sm" data-act="useBest">Beste Station als Wurf übernehmen</button>':'')+'<button class="b sm" data-act="mirror">Spielzug spiegeln</button></div>';
+  h+='<p class="hint" style="margin-top:8px"><b>Videos</b> · Links zu Clips dieses Spielzugs, zum Beispiel von YouTube oder aus einer Cloud. Sie gehen mit dem Veröffentlichen ans Team.</p>';
+  (play.videos||[]).forEach((v,i)=>{h+='<div class="row"><button class="b sm" style="flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" data-act="vid" data-i="'+i+'">▶ '+esc(vidName(v))+'</button><button class="b sm" data-act="vidDel" data-i="'+i+'" aria-label="Video-Link '+esc(vidName(v))+' entfernen">✕</button></div>';});
+  if((play.videos||[]).length<5)h+='<label class="f"><span>Link</span><input type="url" id="vidUrl" placeholder="https://…" autocapitalize="off" autocomplete="off"><i></i></label>'+
+    '<label class="f"><span>Bezeichnung</span><input type="text" id="vidTitle" maxlength="40" placeholder="z. B. Training 12.12."><i></i></label><div class="row"><button class="b sm" data-act="vidAdd">Video-Link hinzufügen</button></div>';
   h+='<label class="f"><span>Formation</span><select id="f-pForm" data-f="pForm"><option value="">ändern auf …</option>'+Object.keys(FORMS).map(k=>'<option value="'+k+'">'+FORMS[k][0]+'</option>').join("")+'</select><i></i></label>';
   h+='<div class="row"><button class="b sm" data-act="share">Teilen</button><button class="b sm" data-act="dupOff">Duplizieren</button><button class="b sm" data-act="delOff">Spielzug löschen</button></div>';
   if(ui.link)h+='<label class="f"><span>Link</span><input type="text" id="shareOut" readonly value="'+esc(ui.link)+'"><i></i></label><p class="hint">Der Link enthält den Spielzug'+(call?" und die Verteidigung „"+esc(call.name)+"“":"")+'. Wer ihn öffnet, sieht ihn im Browser, ohne Konto.</p>';
@@ -879,6 +902,8 @@ function setMode(m){if(ui.mode===m)return;ui.mode=m;document.body.dataset.mode=m
 /* Alles unter dem Feld, was sich nicht mit der Zeit ändert */
 function renderBar(){
   const s=getSim(),play=curPlay(),call=curCall();
+  const vs=play.videos||[],ve=$("vids");
+  ve.hidden=!vs.length;ve.innerHTML=vs.map((v,i)=>'<button class="b sm" data-act="vid" data-i="'+i+'">▶ '+esc(vidName(v))+'</button>').join("");
   const n=[],w=[];
   if(s.th){
     const r=play.players[s.th.rcv];
@@ -944,7 +969,7 @@ function normBands(o,off,def){
   (Array.isArray(o.bands)?o.bands:[]).slice(0,30).forEach(b=>{
     if(!b||typeof b!=="object")return;
     const side=b.side==="def"?"def":"off",pool=side==="off"?off:def,seen={};
-    const item=x=>{let n=null;try{n=side==="off"?normalize({v:1,off:[x]}).off[0]:normalize({v:1,off:[newPlay()],def:[x]}).def[0];}catch(e){}if(n)n.id="";return n;};
+    const item=x=>{let n=null;try{n=side==="off"?normalize({v:1,off:[x]}).off[0]:normalize({v:1,off:[newPlay()],def:[x]}).def[0];}catch(e){}if(n){n.id="";delete n.videos;}return n;};
     const base=s=>({name:String(s.name==null?"Band":s.name).slice(0,40),side,w:num(s.w,120,40,200),h:num(s.h,63,30,140),
       layout:LAYOUTS[s.layout]?s.layout:"d6",names:s.names!==false,bw:!!s.bw});
     const r=Object.assign({id:/^[\w-]{1,24}$/.test(String(b.id))?String(b.id):uid()},base(b),{copies:Math.round(num(b.copies,6,1,24)),
@@ -961,7 +986,7 @@ function normBands(o,off,def){
 /* Momentaufnahme des Bands mit eingefrorenen Kopien der Spielzüge */
 function bandSnap(b){
   return {name:b.name,side:b.side,w:b.w,h:b.h,layout:b.layout,names:b.names,bw:b.bw,
-    items:bandItems(b).map(x=>{const c=JSON.parse(JSON.stringify(x));c.id="";return c;})};
+    items:bandItems(b).map(x=>{const c=JSON.parse(JSON.stringify(x));c.id="";delete c.videos;return c;})};
 }
 /* Kurzer Prüfcode aus Inhalt und Layout: zwei Bänder mit gleichem Code sind gleich */
 function snapCode(s){
@@ -1438,8 +1463,8 @@ function share(){
 }
 /* ---------- Team: Trainer veröffentlichen, Spieler sehen mit Team-Code ----------
    Das Gerät bleibt der Speicher. Der Server hält nur den veröffentlichten Stand; hochgeladen wird nie von selbst. */
-const TEAM=!window.claude, TEAM_SERVER="", TEAM_SCHEMA=2;
-const TEAM_OK=["play","home","warn","jump","defStep","selOff","selDef","sheet"]; /* was in der Team-Ansicht erlaubt ist */
+const TEAM=!window.claude, TEAM_SERVER="", TEAM_SCHEMA=3; /* Stufe 3: Video-Links. Ältere Apps würden sie beim Veröffentlichen verlieren. */
+const TEAM_OK=["play","home","warn","jump","defStep","selOff","selDef","sheet","vid"]; /* was in der Team-Ansicht erlaubt ist */
 let mine=null, mineUndo=null;
 const jget=k=>{try{return JSON.parse(localStorage.getItem(KEY+k));}catch(e){return null;}};
 const jset=(k,v)=>{try{if(v==null)localStorage.removeItem(KEY+k);else localStorage.setItem(KEY+k,JSON.stringify(v));return true;}catch(e){return false;}};
@@ -1807,6 +1832,11 @@ function act(a,el){
       try{localStorage.setItem(KEY+"-vorher",cur);}catch(e){}
       say("Stand vor dem letzten Einlesen wiederhergestellt.",true);return;}
     case "share":share();return;
+    case "vid":{const v=(play.videos||[])[+el.dataset.i];if(v)openUrl(v.url);return;}
+    case "vidAdd":{const u=safeUrl($("vidUrl").value);
+      if(!u){say("Das ist kein gültiger Link. Er muss mit https:// beginnen.");return;}
+      pushUndo();play.videos=(play.videos||[]).concat({url:u,title:$("vidTitle").value.trim().slice(0,40)}).slice(0,5);changed();return;}
+    case "vidDel":{if(!(play.videos||[])[+el.dataset.i])return;pushUndo();play.videos.splice(+el.dataset.i,1);if(!play.videos.length)delete play.videos;changed();toast("Video-Link entfernt.",true);return;}
   }
 }
 
@@ -1871,6 +1901,7 @@ function start(hot){
     const tag=(e.target.tagName||"").toLowerCase(),typing=tag==="input"&&e.target.type==="text"||tag==="textarea"||tag==="select";
     if((e.key==="Enter"||e.key==="Escape")&&ui.tool){endTool();e.preventDefault();return;}
     if(e.key==="Enter"&&e.target.id&&e.target.id.indexOf("tf-")===0){teamDo();e.preventDefault();return;}
+    if(e.key==="Enter"&&(e.target.id==="vidUrl"||e.target.id==="vidTitle")){act("vidAdd",e.target);e.preventDefault();return;}
     if(e.key==="Escape"&&ui.sheet){setSheet("");return;}
     if(typing)return;
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){doUndo();e.preventDefault();}
