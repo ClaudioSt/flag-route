@@ -59,6 +59,9 @@ Das Gerät bleibt der Speicher: Hochgeladen wird nur über den Knopf „Für Tea
   und ist damit auch ohne Netz lesbar. „In mein Playbook kopieren“ übernimmt einen Spielzug zum eigenen Bearbeiten.
 - **Zwei Trainer gleichzeitig:** Veröffentlicht wird nur auf dem Stand, den das Gerät kennt. Sonst fragt die Seite nach,
   statt zu überschreiben. Die letzten 20 veröffentlichten Stände bleiben auf dem Server.
+- **Wer hat die neue Version?** Der Trainer sieht, wie viele Geräte der Spieler die aktuelle Version geladen haben
+  („9 von 12“). Dafür meldet jedes Gerät eine Zufallskennung; der Server speichert davon nur einen Hash mit
+  Versionsnummer und Tag, keinen Namen. Ein Gerät zählt 60 Tage nach seinem letzten Abruf mit, „Team verlassen“ entfernt es.
 - **Gespeichert wird:** Name und E-Mail der Trainer, Passwort als Hash, das veröffentlichte Playbook. Über Spieler nichts.
   Zugriffe zählt der Server nur als gesalzenen Hash, um Rateversuche zu bremsen.
 
@@ -100,7 +103,7 @@ wenn eine Erwartung nicht stimmt. Vor jedem Push ausführen.
 
 Voraussetzungen: JDK, Android SDK mit `platforms;android-34` und `build-tools;34.0.0`.
 
-    ANDROID_SDK=/pfad/zum/sdk VERSION_CODE=5 VERSION_NAME=0.5 android/build.sh
+    ANDROID_SDK=/pfad/zum/sdk VERSION_CODE=6 VERSION_NAME=0.6 android/build.sh
 
 Ergebnis: `FlagPlaybook.apk` im Projektordner.
 

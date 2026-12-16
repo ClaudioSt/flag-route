@@ -1444,6 +1444,15 @@ let mine=null, mineUndo=null;
 const jget=k=>{try{return JSON.parse(localStorage.getItem(KEY+k));}catch(e){return null;}};
 const jset=(k,v)=>{try{if(v==null)localStorage.removeItem(KEY+k);else localStorage.setItem(KEY+k,JSON.stringify(v));return true;}catch(e){return false;}};
 const konto=()=>{const k=jget("-konto");return k&&k.t&&k.team?k:null;};
+/* Zufallskennung dieses Geräts, nur für den Zähler „wie viele Geräte haben die aktuelle Version“. Sagt nichts über die Person. */
+function devId(){
+  let d=jget("-geraet");
+  if(typeof d!=="string"||!/^[0-9a-f]{24}$/.test(d)){
+    const a=new Uint8Array(12);try{crypto.getRandomValues(a);}catch(e){for(let i=0;i<12;i++)a[i]=Math.random()*256;}
+    d=Array.from(a,x=>x.toString(16).padStart(2,"0")).join("");jset("-geraet",d);
+  }
+  return d;
+}
 const joined=()=>{const t=jget("-team");return t&&t.code?t:null;};
 const when=s=>{const d=new Date(s*1000),p=n=>String(n).padStart(2,"0");return p(d.getDate())+"."+p(d.getMonth()+1)+"., "+p(d.getHours())+":"+p(d.getMinutes())+" Uhr";};
 const codeFmt=c=>String(c).replace(/^(.{5})(.+)$/,"$1-$2");
@@ -1483,6 +1492,7 @@ async function api(body,server){
   /* Der Server ist frei wählbar, seine Antwort also fremder Inhalt: nur erwartete Typen durchlassen */
   if(j.team&&typeof j.team==="object")j.team={name:String(j.team.name||"").slice(0,60),code:String(j.team.code||"").replace(/[^0-9A-Z]/g,"").slice(0,16),rev:Math.round(+j.team.rev)||0,at:Math.round(+j.team.at)||0,by:String(j.team.by||"").slice(0,40)};
   else delete j.team;
+  if(j.devices&&typeof j.devices==="object")j.devices={all:Math.max(0,Math.round(+j.devices.all)||0),on:Math.max(0,Math.round(+j.devices.on)||0)};else delete j.devices;
   if(j.me)j.me={name:String(j.me.name||"").slice(0,40),email:String(j.me.email||"").slice(0,120)};
   if(j.invite!=null)j.invite=String(j.invite).replace(/[^0-9A-Z]/g,"").slice(0,16);
   if(j.t!=null)j.t=String(j.t).replace(/[^0-9a-f]/g,"");
@@ -1542,7 +1552,7 @@ async function teamJoin(code,server){
   code=String(code||"").toUpperCase().replace(/[^0-9A-Z]/g,"");
   try{
     if(!code)throw {err:"bad_code"};
-    const r=await api({a:"pull",code},server);
+    const r=await api({a:"pull",code,dev:devId()},server);
     if(!jset("-team",{server,code,name:r.team.name,rev:r.team.rev,at:r.team.at,by:r.team.by,doc:r.doc})){say("Der Speicher dieses Geräts ist voll. Das Team-Playbook ließ sich nicht ablegen.");return;}
     ui.tf="";
     if(r.doc)teamOpen();
@@ -1571,7 +1581,7 @@ async function teamRefresh(quiet){
   const still=()=>{const n=joined();return !!n&&n.code===t.code&&n.server===t.server;}; /* inzwischen anderes Team oder verlassen? */
   refreshed=Date.now();
   try{
-    const r=await api({a:"pull",code:t.code},t.server),neu=r.team.rev!==t.rev||!!t.gone;
+    const r=await api({a:"pull",code:t.code,dev:devId()},t.server),neu=r.team.rev!==t.rev||!!t.gone;
     if(!still())return;
     jset("-team",{server:t.server,code:t.code,name:r.team.name,rev:r.team.rev,at:r.team.at,by:r.team.by,doc:r.doc});
     if(neu&&ui.team){
@@ -1589,7 +1599,7 @@ async function teamRefresh(quiet){
 /* Trainer: beim Start nachsehen, ob jemand anderes veröffentlicht hat. Geladen wird nichts von selbst. */
 async function teamCheck(){
   let k=konto();if(!k)return;
-  try{const r=await api({a:"head",t:k.t},k.server);k=konto();if(!k)return;k.seen={rev:r.team.rev,at:r.team.at,by:r.team.by};k.team={name:r.team.name,code:r.team.code};jset("-konto",k);if(!ui.tf)renderLists();}
+  try{const r=await api({a:"head",t:k.t},k.server);k=konto();if(!k)return;k.dev=r.devices||null;k.seen={rev:r.team.rev,at:r.team.at,by:r.team.by};k.team={name:r.team.name,code:r.team.code};jset("-konto",k);if(!ui.tf)renderLists();}
   catch(e){if(e.err==="login_needed"){k=jget("-konto");if(k){k.t="";jset("-konto",k);renderLists();}}}
 }
 async function teamPublish(force){
@@ -1598,7 +1608,7 @@ async function teamPublish(force){
   ui.busy=true;
   try{
     const r=await api({a:"publish",t:k.t,doc:JSON.parse(json),base:k.rev,schema:TEAM_SCHEMA,force:!!force,seen:(k.seen&&k.seen.rev)||0},k.server);
-    k.rev=r.team.rev;k.pub=hsh(json);k.seen={rev:r.team.rev,at:r.team.at,by:r.team.by};jset("-konto",k);ui.conf=null;
+    k.rev=r.team.rev;k.pub=hsh(json);k.dev=r.devices||null;k.seen={rev:r.team.rev,at:r.team.at,by:r.team.by};jset("-konto",k);ui.conf=null;
     say("Veröffentlicht: Version "+r.team.rev+". Spieler sehen sie beim nächsten Öffnen.");renderLists();
   }catch(e){
     if(e.err==="conflict"&&e.team){k.seen={rev:e.team.rev,at:e.team.at,by:e.team.by};jset("-konto",k);ui.conf=k.seen;renderLists();
@@ -1636,10 +1646,12 @@ function teamAct(a,el){
   switch(a){
     case "teamForm":ui.tf=el.dataset.k||"";ui.conf=null;ui.inv="";ui.tlink="";renderLists();{const f=document.querySelector("#team input");if(f&&ui.tf)f.focus();}return;
     case "teamDo":teamDo();return;
+    case "teamCheck":teamCheck();return;
     case "teamOpen":if(!ui.busy)teamOpen();return; /* nicht, während ein Team-Stand geladen wird */
     case "teamExit":teamExit();return;
     case "teamRefresh":teamRefresh(false);return;
-    case "teamLeave":teamExit();jset("-team",null);ui.tf="";say("Team verlassen. Das Team-Playbook ist von diesem Gerät entfernt.");renderLists();return;
+    case "teamLeave":{const t=joined();if(t)api({a:"leave",code:t.code,dev:devId()},t.server).catch(()=>{});} /* Gerät aus dem Zähler nehmen */
+      teamExit();jset("-team",null);ui.tf="";say("Team verlassen. Das Team-Playbook ist von diesem Gerät entfernt.");renderLists();return;
     case "teamCopy":{const code=pack(curPlay(),curCall());teamExit();takeShared(code);return;}
     case "teamBandPdf":{const b=bands().find(x=>x.id===el.dataset.id);if(b&&b.versions.length)bandPdf(b,b.versions.length-1);return;}
     case "teamPublish":teamPublish(false);return;
@@ -1676,6 +1688,7 @@ function teamSection(){
       h+='<p class="hint">'+(!s.rev?"Noch nichts veröffentlicht. Spieler sehen erst etwas, wenn du veröffentlichst."
           :based?"Veröffentlicht: Version "+s.rev+" vom "+when(s.at)+" von "+esc(s.by)+". "+(same?"Das Team sieht deinen aktuellen Stand.":"Deine Änderungen seitdem sieht das Team noch nicht.")
           :"Team-Stand: Version "+s.rev+" vom "+when(s.at)+" von "+esc(s.by)+". Dein Playbook hier baut nicht darauf auf.")+'</p>'+
+         (s.rev&&k.dev?'<p class="hint">'+(k.dev.all?"Geräte der Spieler mit Version "+s.rev+": <b>"+k.dev.on+" von "+k.dev.all+"</b>.":"Noch hat kein Spieler-Gerät das Team-Playbook geladen.")+' <button class="b sm" data-act="teamCheck">Neu zählen</button></p>':"")+
          '<div class="row"><button class="b sm pri" data-act="teamPublish"'+(based&&same&&s.rev?" disabled":"")+'>Für Team veröffentlichen</button>'+(!based?'<button class="b sm" data-act="teamLoad">Team-Stand laden</button>':"")+'</div>'+
          '<p class="hint">Team-Code für Spieler: <b style="font-family:monospace;letter-spacing:.05em">'+esc(codeFmt(k.team.code))+'</b>. Spieler brauchen kein Konto.</p>'+
          '<div class="row"><button class="b sm" data-act="teamShare">Beitrittslink teilen</button></div>'+

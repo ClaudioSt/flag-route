@@ -7,6 +7,8 @@ const API_V = 1;            // Version der Schnittstelle; alte Apps bleiben lang
 const MAX_DOC = 1048576;    // größtes Playbook in Bytes
 const KEEP = 20;            // so viele veröffentlichte Stände bleiben pro Team abrufbar
 const SESSION_DAYS = 90;
+const DEV_DAYS = 60;        // so lange zählt ein Gerät nach seinem letzten Abruf mit
+const DEV_MAX = 300;        // Geräte je Team
 const NEW_PER_IP = 5;       // neue Teams pro Tag und Anschluss, wenn die Anmeldung offen ist
 const NEW_PER_DAY = 100;    // neue Teams pro Tag insgesamt
 const ALPHA = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // ohne I, L, O, U: beim Abtippen eindeutig
@@ -72,6 +74,7 @@ function db(): PDO {
       CREATE TABLE IF NOT EXISTS coaches(id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE, name TEXT NOT NULL, pw TEXT NOT NULL, team_id INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS sessions(th TEXT PRIMARY KEY, coach_id INTEGER NOT NULL, exp INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS invites(code TEXT PRIMARY KEY, team_id INTEGER NOT NULL, exp INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS devices(team_id INTEGER NOT NULL, dev TEXT NOT NULL, rev INTEGER NOT NULL, day INTEGER NOT NULL, PRIMARY KEY(team_id, dev));
       CREATE TABLE IF NOT EXISTS throttle(k TEXT PRIMARY KEY, start INTEGER NOT NULL, n INTEGER NOT NULL);');
     return $db;
 }
@@ -123,6 +126,23 @@ function coach(array $in): array {
 function pw(array $in, string $k = 'pw'): string { $p = $in[$k] ?? ''; if (!is_string($p) || strlen($p) < 10 || strlen($p) > 200) fail('bad_pw'); return $p; }
 function email(array $in): string { $e = strtolower(str($in, 'email', 120, 5)); if (!filter_var($e, FILTER_VALIDATE_EMAIL)) fail('bad_email'); return $e; }
 function uniqueCode(): string { do { $c = code(10); } while (one('SELECT 1 FROM teams WHERE code=?', [$c])); return $c; }
+/* Zähler „welche Geräte haben die aktuelle Version“: je Gerät eine Zufallskennung, gespeichert nur als gesalzener Hash
+   mit Versionsnummer und Tag. Kein Name, keine Adresse. */
+function devHash(array $cfg, $dev): ?string {
+    return is_string($dev) && preg_match('/^[0-9a-f]{16,32}$/', $dev) ? substr(hash('sha256', $cfg['salt'] . '|dev|' . $dev), 0, 24) : null;
+}
+function devSeen(array $cfg, array $t, $dev): void {
+    $h = devHash($cfg, $dev); if (!$h) return;
+    $day = intdiv(time(), 86400);
+    if (run('UPDATE devices SET rev=?, day=? WHERE team_id=? AND dev=?', [$t['rev'], $day, $t['id'], $h])) return;
+    run('DELETE FROM devices WHERE team_id=? AND day<?', [$t['id'], $day - DEV_DAYS]);
+    if ((int)one('SELECT COUNT(*) n FROM devices WHERE team_id=?', [$t['id']])['n'] < DEV_MAX)
+        run('INSERT OR IGNORE INTO devices(team_id,dev,rev,day) VALUES(?,?,?,?)', [$t['id'], $h, $t['rev'], $day]);
+}
+function devCounts(array $t): array {
+    $r = one('SELECT COUNT(*) n, COALESCE(SUM(rev=?),0) cur FROM devices WHERE team_id=? AND day>=?', [$t['rev'], $t['id'], intdiv(time(), 86400) - DEV_DAYS]);
+    return ['all' => (int)$r['n'], 'on' => (int)$r['cur']];
+}
 /* Team eines Lesers: entweder angemeldeter Trainer oder Team-Code eines Spielers */
 function teamFor(array $in, array $cfg): array {
     if (!empty($in['t'])) { $c = coach($in); return one('SELECT * FROM teams WHERE id=?', [$c['team_id']]) ?? fail('no_team', 404); }
@@ -194,9 +214,10 @@ try {
         $s = db()->prepare('SELECT name FROM coaches WHERE team_id=? ORDER BY id'); $s->execute([$c['team_id']]);
         out(['ok' => true, 'me' => ['name' => $c['name'], 'email' => $c['email']], 'team' => teamInfo($t), 'coaches' => $s->fetchAll(PDO::FETCH_COLUMN)]);
     }
-    case 'head': { $t = teamFor($in, $cfg); $i = teamInfo($t); if (empty($in['t'])) unset($i['code']); out(['ok' => true, 'team' => $i]); }
+    case 'head': { $t = teamFor($in, $cfg); $i = teamInfo($t); if (empty($in['t'])) { unset($i['code']); out(['ok' => true, 'team' => $i]); } out(['ok' => true, 'team' => $i, 'devices' => devCounts($t)]); }
+    case 'leave': { $t = teamFor($in, $cfg); $h = devHash($cfg, $in['dev'] ?? null); if ($h) run('DELETE FROM devices WHERE team_id=? AND dev=?', [$t['id'], $h]); out(['ok' => true]); }
     case 'pull': { // veröffentlichten Stand holen: Trainer mit Sitzung, Spieler mit Team-Code
-        $t = teamFor($in, $cfg); $i = teamInfo($t); if (empty($in['t'])) unset($i['code']);
+        $t = teamFor($in, $cfg); $i = teamInfo($t); if (empty($in['t'])) { unset($i['code']); if ($t['doc'] !== null) devSeen($cfg, $t, $in['dev'] ?? null); }
         out(['ok' => true, 'team' => $i, 'doc' => $t['doc'] === null ? null : json_decode($t['doc'], true)]);
     }
     case 'publish': { // nur mit passender Basis-Version; sonst 409, damit nichts still überschrieben wird
@@ -217,7 +238,8 @@ try {
         run('INSERT INTO versions(team_id,rev,doc,at,by) VALUES(?,?,?,?,?)', [$t['id'], $rev, $json, $now, $c['name']]);
         run('DELETE FROM versions WHERE team_id=? AND rev<=?', [$t['id'], $rev - KEEP]);
         db()->exec('COMMIT');
-        out(['ok' => true, 'team' => teamInfo(one('SELECT * FROM teams WHERE id=?', [$t['id']]))]);
+        $t = one('SELECT * FROM teams WHERE id=?', [$t['id']]);
+        out(['ok' => true, 'team' => teamInfo($t), 'devices' => devCounts($t)]);
     }
     case 'versions': {
         $c = coach($in); $s = db()->prepare('SELECT rev, at, by FROM versions WHERE team_id=? ORDER BY rev DESC'); $s->execute([$c['team_id']]);
@@ -251,7 +273,7 @@ try {
         db()->exec('BEGIN IMMEDIATE');
         run('DELETE FROM sessions WHERE coach_id=?', [$c['id']]); run('DELETE FROM coaches WHERE id=?', [$c['id']]);
         $left = one('SELECT COUNT(*) n FROM coaches WHERE team_id=?', [$c['team_id']]);
-        if (!(int)$left['n']) { foreach (['versions', 'invites'] as $tb) run("DELETE FROM $tb WHERE team_id=?", [$c['team_id']]); run('DELETE FROM teams WHERE id=?', [$c['team_id']]); }
+        if (!(int)$left['n']) { foreach (['versions', 'invites', 'devices'] as $tb) run("DELETE FROM $tb WHERE team_id=?", [$c['team_id']]); run('DELETE FROM teams WHERE id=?', [$c['team_id']]); }
         db()->exec('COMMIT');
         out(['ok' => true, 'team_deleted' => !(int)$left['n']]);
     }
