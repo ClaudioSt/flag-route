@@ -139,6 +139,48 @@ const ok=(cond,what)=>{console.log((cond?'ok   ':'FAIL ')+what);if(!cond)failed+
   await dp.locator('.tile').first().click();await dp.click('[data-act=vidDel]');
   ok(!((await dst()).off[0].videos),'Video-Link entfernen');
 
+  /* Lernen */
+  const qc=await b.newContext(devices['Pixel 7']),qp=await qc.newPage();qp.on('pageerror',e=>errs.push('Lernen: '+e.message));
+  await qp.goto(URL_);
+  const qdraft=await qp.evaluate(()=>localStorage.getItem('ffpb-draft-v1'));
+  await qp.click('[data-act=quizOpen]');
+  ok(await qp.evaluate(()=>document.body.dataset.view==='quiz'&&location.hash==='#lernen')&&await qp.locator('[data-act=quizPos]').count()===6,'Lernen: Startseite mit Positionswahl');
+  await qp.locator('[data-act=quizPos]').nth(3).click();
+  ok(await qp.evaluate(()=>JSON.parse(localStorage.getItem('ffpb-draft-v1-quiz')).pos)===2,'Position wird gemerkt');
+  await qp.click('[data-act=quizGo]');
+  ok(/Frage 1 von 4/.test(await qp.locator('#quiz').innerText())&&/Du bist X/.test(await qp.locator('#quiz').innerText()),'bei zwei Spielzügen vier Fragen, als X nach der eigenen Route');
+  ok(await qp.locator('.qgrid .qopt').count()>=2&&await qp.locator('[data-act=quizNext]').count()===0,'Antworten als Kacheln, weiter erst nach der Antwort');
+  let asked=0,kinds={};
+  for(;asked<30;asked++){
+    if(await qp.locator('[data-act=quizGo]').count())break;
+    const wrong=asked===0; /* die erste Frage absichtlich falsch */
+    const ans=await qp.evaluate(w=>{const o=[...document.querySelectorAll('#quiz [data-act=quizAns]')];return o.length;},wrong);
+    if(!ans){errs.push('Frage ohne Antwortmöglichkeit');break;}
+    await qp.locator('#quiz [data-act=quizAns]').nth(wrong?0:Math.min(1,ans-1)).click();
+    ok(await qp.locator('#quiz [role=status]').count()===1&&await qp.locator('.qopt.ok,.qfull').count()>=1,'Frage '+(asked+1)+': Rückmeldung mit der richtigen Lösung');
+    await qp.click('[data-act=quizNext]');
+  }
+  const endTxt=await qp.locator('#quiz').innerText();
+  ok(/von 4/i.test(endTxt)&&asked>=4&&asked<=8,'Auswertung nach '+asked+' Fragen (falsche kommen noch einmal)');
+  ok(Object.keys(await qp.evaluate(()=>JSON.parse(localStorage.getItem('ffpb-draft-v1-quiz')).st)).length>=1,'Lernstand liegt auf dem Gerät');
+  ok(await qp.evaluate(()=>window.ffBack())&&await qp.evaluate(()=>document.body.dataset.view==='home'),'Zurück führt in die Übersicht');
+  ok(await qp.evaluate(()=>localStorage.getItem('ffpb-draft-v1'))===qdraft,'Lernen ändert das Playbook nicht');
+  /* mit Wristband wird nach Nummern gefragt; QB bekommt das Wurfziel */
+  await qp.click('[data-act=bandNew][data-side=off]');await qp.evaluate(()=>window.ffBack());
+  await qp.click('[data-act=quizOpen]');await qp.locator('[data-act=quizPos]').nth(1).click();await qp.click('[data-act=quizGo]');
+  ok(/Nr\. [12]/i.test(await qp.locator('.qbig').innerText()),'mit Wristband: Frage nennt die Nummer');
+  let sawTarget=false;
+  for(let i=0;i<12&&!sawTarget;i++){
+    if(await qp.locator('[data-act=quizGo]').count())await qp.click('[data-act=quizGo]');
+    if(await qp.locator('.qfull g[data-act=quizAns]').count()){sawTarget=true;await qp.locator('.qfull g[data-act=quizAns]').first().click();ok(await qp.locator('#quiz [role=status]').count()===1,'QB: Wurfziel durch Antippen des Spielers');}
+    else{await qp.locator('#quiz [data-act=quizAns]').first().click();}
+    if(!sawTarget)await qp.click('[data-act=quizNext]');
+  }
+  ok(sawTarget,'QB bekommt Fragen zum Wurfziel');
+  await qp.click('[data-act=quizShow]');await qp.waitForTimeout(300);
+  ok(await qp.evaluate(()=>document.body.dataset.view==='play'&&document.body.dataset.mode==='play'),'„Im Feld abspielen“ öffnet den Spielzug');
+  ok(await qp.evaluate(()=>window.ffBack())&&await qp.evaluate(()=>window.ffBack())&&await qp.locator('[data-act=quizOpen]').innerText()==='Lernen fortsetzen','danach lässt sich die Runde fortsetzen');
+
   ok(errs.length===0,'keine Skriptfehler'+(errs.length?': '+errs.join(' | '):''));
   await b.close();
   console.log(failed?failed+' Erwartung(en) nicht erfüllt':'Alles in Ordnung');

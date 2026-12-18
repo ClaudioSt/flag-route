@@ -48,6 +48,13 @@ Verteidigung mit Manndeckung, Zonen und Rusher, beides zusammen als Simulation.
 - Annahmen: Die Fenstermaße (ca. 120 × 63 mm, ca. 100 × 57 mm) sind Richtwerte, keine Herstellerangaben.
   Höchstens 8 Diagramme pro Karte, weil kleinere Felder am Handgelenk nicht mehr lesbar sind; mehr Einträge ergeben mehrere Karten.
 
+## Lernen
+
+„Spielzüge lernen“ in der Übersicht fragt das Playbook ab, auch das Team-Playbook. Der Spieler wählt seine Position;
+gefragt wird nach der eigenen Route (Kacheln mit Option und Verzögerung), als QB nach Wurfziel und Fangart, sonst nach dem
+ganzen Spielzug. Gibt es ein Offense-Wristband, nennt die Frage dessen Nummer statt des Namens. Falsche Antworten kommen
+in der Runde noch einmal, schwache Spielzüge in späteren Runden öfter. Der Lernstand liegt nur auf dem Gerät.
+
 ## Videos
 
 Zu jedem Spielzug lassen sich bis zu fünf Video-Links hinterlegen (nur https, zum Beispiel YouTube „nicht gelistet“ oder
@@ -109,7 +116,7 @@ wenn eine Erwartung nicht stimmt. Vor jedem Push ausführen.
 
 Voraussetzungen: JDK, Android SDK mit `platforms;android-34` und `build-tools;34.0.0`.
 
-    ANDROID_SDK=/pfad/zum/sdk VERSION_CODE=7 VERSION_NAME=0.7 android/build.sh
+    ANDROID_SDK=/pfad/zum/sdk VERSION_CODE=8 VERSION_NAME=0.8 android/build.sh
 
 Ergebnis: `FlagPlaybook.apk` im Projektordner.
 

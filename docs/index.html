@@ -105,12 +105,24 @@ textarea{width:100%;height:90px;font:12px/1.3 ui-monospace,monospace;resize:vert
 #warns button,#warns span{all:unset;font-size:14px;color:var(--warn);font-weight:500;padding:3px 0}
 #warns button{cursor:pointer;-webkit-tap-highlight-color:transparent;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--warn) 45%,transparent);text-underline-offset:3px}
 body[data-mode="draw"] #btnDraw{display:none}
-body[data-team] #btnDraw,body[data-team] #btnUndo{display:none}
+body[data-team] #btnDraw,body[data-team] #btnUndo,body[data-view="quiz"] #btnUndo{display:none}
 body[data-team] header{box-shadow:inset 0 -3px 0 var(--off)}
 #team .f{margin-top:6px}#team .row{margin-top:8px}
 #band{display:none;overflow:auto;padding:14px 16px 40px;flex-direction:column;gap:18px;min-width:0;grid-column:2/4}
 body[data-view="band"] #band{display:flex}
-body[data-view="band"] .center,body[data-view="band"] aside.right,body[data-view="band"] #nav{display:none}
+#quiz{display:none;overflow:auto;padding:14px 16px 40px;flex-direction:column;gap:14px;min-width:0;grid-column:2/4}
+body[data-view="quiz"] #quiz{display:flex}
+#quiz section{display:flex;flex-direction:column;gap:10px;max-width:560px;width:100%;margin:0 auto}
+#quiz p{margin:0}
+.qbig{font:700 40px/1 var(--display);letter-spacing:.02em;text-transform:uppercase}
+.qgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button.qopt{all:unset;box-sizing:border-box;display:block;border:3px solid var(--line);border-radius:8px;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button.qopt:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.qopt svg,.qfull svg{display:block;width:100%;height:auto}
+.qopt.ok{border-color:#1f9d57}.qopt.no{border-color:var(--warn)}
+button.b.qopt{display:inline-block;border-width:3px;padding:6px 10px}
+.qfull{border-radius:8px;overflow:hidden;max-width:420px}
+body[data-view="band"] .center,body[data-view="quiz"] .center,body[data-view="band"] aside.right,body[data-view="quiz"] aside.right,body[data-view="band"] #nav,body[data-view="quiz"] #nav{display:none}
 #band section{max-width:640px;width:100%}
 #band input[type=number]{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
 .blist{display:flex;flex-direction:column;gap:4px}
@@ -155,12 +167,13 @@ body[data-view="band"] .center,body[data-view="band"] aside.right,body[data-view
   body[data-view="home"] .center,body[data-view="home"] #nav,body[data-view="home"] aside.right{display:none}
   body[data-view="home"] aside.left{flex:1;border:0}
   body[data-view="play"] aside.left{display:none}
-  body[data-view="band"] aside.left{display:none}
+  body[data-view="band"] aside.left,body[data-view="quiz"] aside.left{display:none}
   body[data-view="band"] #band{flex:1;padding:12px 12px 40px}
-  body[data-view="play"] h1,body[data-view="band"] h1{display:none}
-  body[data-view="play"] .back,body[data-view="band"] .back{display:inline-block}
-  body[data-view="play"] .crumb,body[data-view="band"] .crumb{all:unset;display:block;flex:1;min-width:0;cursor:pointer;font:700 20px/1.1 var(--display);letter-spacing:.03em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
-  body[data-view="play"] header .grow,body[data-view="band"] header .grow{display:none}
+  body[data-view="quiz"] #quiz{flex:1;padding:12px 12px 40px}
+  body[data-view="play"] h1,body[data-view="band"] h1,body[data-view="quiz"] h1{display:none}
+  body[data-view="play"] .back,body[data-view="band"] .back,body[data-view="quiz"] .back{display:inline-block}
+  body[data-view="play"] .crumb,body[data-view="band"] .crumb,body[data-view="quiz"] .crumb{all:unset;display:block;flex:1;min-width:0;cursor:pointer;font:700 20px/1.1 var(--display);letter-spacing:.03em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+  body[data-view="play"] header .grow,body[data-view="band"] header .grow,body[data-view="quiz"] header .grow{display:none}
   body[data-mode="draw"] .transport,body[data-mode="draw"] #bestbar{display:none}
   aside.right{display:none;position:fixed;left:0;right:0;bottom:0;max-height:50%;z-index:20;border:0;border-top:1px solid var(--line);border-radius:14px 14px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.3);padding:0 16px 24px}
   body[data-sheet="panel"] aside.right{display:flex}
@@ -752,7 +765,7 @@ function shell(){
   '<span class="time" id="time"></span>'+
   '<select id="rate" aria-label="Abspieltempo" style="width:auto"><option value="1">1×</option><option value="0.5">0,5×</option><option value="0.25">0,25×</option></select></div>'+
   '<div id="bestbar" hidden title="Beste Anspielstation im Zeitverlauf"></div><ul class="notes" id="notes"></ul></div>'+
-  '<aside class="right" id="panel"></aside><div id="band"></div><nav id="nav" aria-label="Werkzeuge"></nav></main><div id="toast" role="status" hidden></div><input type="file" id="fileIn" accept=".json,application/json,text/plain" hidden>';
+  '<aside class="right" id="panel"></aside><div id="band"></div><div id="quiz"></div><nav id="nav" aria-label="Werkzeuge"></nav></main><div id="toast" role="status" hidden></div><input type="file" id="fileIn" accept=".json,application/json,text/plain" hidden>';
 }
 let toastT=0, shown="", told=false;
 function toast(text,un){
@@ -762,7 +775,7 @@ function toast(text,un){
 }
 function renderHead(){
   const st=$("status");
-  $("crumb").textContent=ui.view==="band"&&curBand()?curBand().name:curPlay().name;
+  $("crumb").textContent=ui.view==="quiz"?"Lernen":ui.view==="band"&&curBand()?curBand().name:curPlay().name;
   $("btnUndo").disabled=!undo.length;
   if(msg&&msg!==shown&&mob())toast(msg);
   shown=msg;
@@ -782,7 +795,7 @@ function renderLists(){
   const top=TEAM&&!!joined(); /* wer einem Team beigetreten ist, findet es zuerst */
   let h=(top?teamSection():"")+'<section><h2><i style="background:var(--off)"></i>Angriff</h2><div class="tiles">';
   state.off.forEach(p=>{h+='<button class="tile" data-act="selOff" data-id="'+p.id+'" aria-pressed="'+(p.id===play.id)+'">'+mini(p,null)+'<span>'+esc(p.name)+'</span></button>';});
-  h+='</div><div class="row"><button class="b sm'+(ui.pick?" on":"")+'" data-act="pick" aria-expanded="'+ui.pick+'">Neuer Spielzug</button></div>';
+  h+='</div><div class="row"><button class="b sm'+(ui.pick?" on":"")+'" data-act="pick" aria-expanded="'+ui.pick+'">Neuer Spielzug</button>'+(state.off.length>1?'<button class="b sm" data-act="quizOpen">'+(quiz&&quiz.stage==="q"?"Lernen fortsetzen":"Spielzüge lernen")+'</button>':"")+'</div>';
   if(ui.pick){
     h+='<p class="hint">Mit welcher Formation?</p><div class="tiles">';
     Object.keys(FORMS).forEach(k=>{const f=newPlay();applyForm(f,k);h+='<button class="tile" data-act="newOff" data-k="'+k+'">'+mini(f,null)+'<span>'+FORMS[k][0]+'</span></button>';});
@@ -948,7 +961,7 @@ function renderTime(){
   if(cb){const txt="Bei einem Wurf jetzt am besten: "+curPlay().players[cb.j].label+" ("+f1(cb.free)+" s Vorsprung vor dem ersten Verteidiger).";if(nb.textContent!==txt)nb.textContent=txt;}
   nb.hidden=!cb;nb.className=cb?"main":"";n0.className=cb?"":"main";
 }
-function renderAll(){renderLists();renderPanel();renderField();renderBar();renderHead();renderBand();}
+function renderAll(){renderLists();renderPanel();renderField();renderBar();renderHead();renderBand();renderQuiz();}
 
 /* ---------- Wristbands ----------
    Ein Band ist eine nummerierte Auswahl von Spielzügen oder Verteidigungen. Die Karte wird einmal als Liste von
@@ -1226,19 +1239,20 @@ function setView(v){ui.view=v;document.body.dataset.view=v;}
 function openPlay(){
   if(ui.view==="play")return;
   const was=ui.view;setView("play");ui.pick=false;
-  if(was==="band"&&location.hash==="#band"){try{history.replaceState(null,"",location.pathname+location.search+"#spielzug");}catch(e){}return;}
+  if(was==="quiz")renderQuiz();
+  if((was==="band"&&location.hash==="#band")||(was==="quiz"&&location.hash==="#lernen")){try{history.replaceState(null,"",location.pathname+location.search+"#spielzug");}catch(e){}return;}
   if(mob()&&location.hash!=="#spielzug"){try{location.hash="spielzug";}catch(e){}pushed=location.hash==="#spielzug";}
 }
 function goHome(){
   endTool(true);stop();setSheet("");ui.warn=false;setView("home");
-  if(location.hash==="#spielzug"||location.hash==="#band"){
+  if(location.hash==="#spielzug"||location.hash==="#band"||location.hash==="#lernen"){
     if(pushed){pushed=false;try{history.back();}catch(e){}}
     else{try{history.replaceState(null,"",location.pathname+location.search);}catch(e){}}
   }
   renderAll();
 }
 function onHash(){
-  const v=location.hash==="#spielzug"?"play":location.hash==="#band"&&curBand()&&!ui.team?"band":"home";
+  const v=location.hash==="#spielzug"?"play":location.hash==="#band"&&curBand()&&!ui.team?"band":location.hash==="#lernen"&&quiz?"quiz":"home";
   pushed=v!=="home";
   if(v===ui.view)return;
   if(v==="home"){endTool(true);stop();setSheet("");ui.warn=false;}
@@ -1250,7 +1264,7 @@ window.ffBack=function(){
   if(ui.tool){endTool();return true;}
   if(ui.warn){ui.warn=false;renderBar();return true;}
   if(ui.pick){ui.pick=false;renderLists();return true;}
-  if(ui.view==="band"){goHome();return true;}
+  if(ui.view==="band"||ui.view==="quiz"){goHome();return true;}
   if(ui.view!=="play"&&ui.tf){ui.tf="";renderLists();return true;}
   if(ui.view!=="play")return false;
   if(ui.mode==="play"&&!ui.team){stop();renderAll();return true;}
@@ -1591,13 +1605,13 @@ function teamOpen(){
   const n=teamState(t);
   if(!n){say("Das Team-Playbook stammt aus einer neueren Version der App. Bitte aktualisieren.");return;}
   if(!ui.team){mine=state;mineUndo=undo;undo=[];}
-  state=n;ui.team=true;document.body.dataset.team="1";jset("-ansicht","team");
+  quiz=null;state=n;ui.team=true;document.body.dataset.team="1";jset("-ansicht","team");
   endTool(true);ui.playing=false;ui.t=0;ui.sel=null;ui.mode="play";document.body.dataset.mode="play";inval();
   goHome();
 }
 function teamExit(){
   if(!ui.team)return;
-  state=mine;undo=mineUndo;mine=mineUndo=null;ui.team=false;delete document.body.dataset.team;jset("-ansicht",null);
+  quiz=null;state=mine;undo=mineUndo;mine=mineUndo=null;ui.team=false;delete document.body.dataset.team;jset("-ansicht",null);
   ui.sel=null;inval();goHome();
 }
 let refreshed=0;
@@ -1611,7 +1625,7 @@ async function teamRefresh(quiet){
     jset("-team",{server:t.server,code:t.code,name:r.team.name,rev:r.team.rev,at:r.team.at,by:r.team.by,doc:r.doc});
     if(neu&&ui.team){
       const n=teamState(joined()),co=state.curOff,cd=state.curDef;
-      if(n){if(n.off.some(p=>p.id===co))n.curOff=co;if(n.def.some(c=>c.id===cd))n.curDef=cd;state=n;ui.sel=null;ui.playing=false;ui.t=0;inval();}
+      if(n){if(n.off.some(p=>p.id===co))n.curOff=co;if(n.def.some(c=>c.id===cd))n.curDef=cd;quiz=null;if(ui.view==="quiz")setView("home");state=n;ui.sel=null;ui.playing=false;ui.t=0;inval();}
     }
     if(r.team.rev!==t.rev)say("Team-Playbook aktualisiert: Version "+r.team.rev+".");else if(!quiet)say("Das Team-Playbook ist aktuell (Version "+t.rev+").");
     if(neu||!quiet)renderAll();
@@ -1741,7 +1755,7 @@ function teamSection(){
 function teamLists(){
   const t=joined()||{},play=curPlay(),call=curCall();
   let h='<section id="team"><h2>Team '+esc(t.name||"")+'</h2><p class="hint act">Version '+t.rev+' vom '+when(t.at)+(t.by?' von '+esc(t.by):"")+'. Nur zum Ansehen.</p>'+
-    '<div class="row"><button class="b sm" data-act="teamRefresh">Aktualisieren</button><button class="b sm" data-act="teamExit">Zu meinem Playbook</button></div></section>'+
+    '<div class="row">'+(state.off.length>1?'<button class="b sm pri" data-act="quizOpen">'+(quiz&&quiz.stage==="q"?"Lernen fortsetzen":"Spielzüge lernen")+'</button>':"")+'<button class="b sm" data-act="teamRefresh">Aktualisieren</button><button class="b sm" data-act="teamExit">Zu meinem Playbook</button></div></section>'+
     '<section><h2><i style="background:var(--off)"></i>Angriff</h2><div class="tiles">';
   state.off.forEach(p=>{h+='<button class="tile" data-act="selOff" data-id="'+p.id+'" aria-pressed="'+(p.id===play.id)+'">'+mini(p,null)+'<span>'+esc(p.name)+'</span></button>';});
   h+='</div></section>';
@@ -1765,14 +1779,164 @@ function teamStart(joining){
   /* wer die Seite offen lässt, bekommt den neuen Stand beim Zurückkommen */
   document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Date.now()-refreshed>60000){teamRefresh(true);teamCheck();}});
 }
+/* ---------- Lernen: Abfrage aus den Spielzügen der Übersicht. Alles bleibt auf dem Gerät. ---------- */
+let quiz=null;
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t;}return a;};
+function qStore(){const q=jget("-quiz");return q&&typeof q==="object"&&q.st&&typeof q.st==="object"?q:{pos:-1,st:{}};}
+/* Auf dem Feld wird eine Nummer angesagt, kein Name: gibt es ein Offense-Band, fragt das Quiz mit dessen Nummern */
+function qBand(){return bands().find(x=>x.side==="off"&&bandItems(x).length>1)||null;}
+function qNums(){const b=qBand(),m={};if(b)bandItems(b).forEach((p,i)=>{m[p.id]=i+1;});return m;}
+/* Zwei Routen gelten als gleich, wenn sie auf ein Yard genau übereinstimmen, samt Option und Verzögerung */
+const rsig=p=>JSON.stringify([p.route.map(q=>[Math.round(q.x),Math.round(q.y)]),p.options.filter(o=>o.pts.length).map(o=>[o.from,o.pts.map(q=>[Math.round(q.x),Math.round(q.y)])]),p.delay>0]);
+function qSvg(play,o){
+  o=o||{};
+  const hi=o.hi==null?-1:o.hi,top=o.top||21,pls=play.players.map((p,i)=>i===hi&&o.alt?Object.assign({},p,o.alt):p);
+  const show=i=>o.routes==="all"||(o.routes==="hi"&&i===hi),col=i=>hi<0||i===hi?COL[i]:"#8fa89b";
+  let h='<svg viewBox="0 '+(-top)+' 25 '+(top+7.5)+'" aria-hidden="true"><rect x="0" y="'+(-top)+'" width="25" height="'+(top+7.5)+'" fill="var(--field)"/><line x1="0" x2="25" y1="0" y2="0" stroke="var(--chalk)" stroke-width=".2" opacity=".7"/>';
+  pls.forEach((p,i)=>{
+    if(!show(i))return;
+    const m=[{x:p.x,y:p.y}].concat(p.route.map(q=>abs(p,q))),c=col(i),w=i===hi?".75":".45";
+    p.options.forEach(x=>{if(x.pts.length)h+=poly([m[Math.min(x.from,m.length-1)]].concat(x.pts.map(q=>abs(p,q))),'stroke="'+c+'" stroke-width=".5" stroke-dasharray=".9 .8"');});
+    if(m.length>1)h+=poly(m,'stroke="'+c+'" stroke-width="'+w+'"')+arrow(m[m.length-2],m[m.length-1],c,1.8);
+    if(i===hi&&p.delay>0)h+='<text x="'+p.x+'" y="'+(-p.y+3.6)+'" font-size="1.5" font-weight="700" fill="var(--chalk)" text-anchor="middle">Delay '+f1(p.delay)+' s</text>';
+  });
+  pls.forEach((p,i)=>{
+    const tap=o.tap&&i>0,c=col(i);
+    h+='<g'+(tap?' data-act="quizAns" data-v="'+i+'" style="cursor:pointer"':'')+'>'+(tap?'<circle cx="'+p.x+'" cy="'+(-p.y)+'" r="2.7" fill="transparent"/>':'')+
+      (o.ok===i||o.no===i?'<circle cx="'+p.x+'" cy="'+(-p.y)+'" r="2.3" fill="none" stroke="'+(o.ok===i?"#7dffb0":"#ff6b5e")+'" stroke-width=".45"/>':'')+
+      (i===1?'<rect x="'+(p.x-1.4)+'" y="'+(-p.y-1.4)+'" width="2.8" height="2.8" rx=".3" fill="'+c+'"/>':'<circle cx="'+p.x+'" cy="'+(-p.y)+'" r="1.6" fill="'+c+'"/>')+
+      '<text x="'+p.x+'" y="'+(-p.y+.5)+'" font-size="1.4" font-weight="700" fill="#10231b" text-anchor="middle">'+esc(p.label)+'</text></g>';
+  });
+  return h+'</svg>';
+}
+function qMake(play,pos,plays){
+  const rnd=a=>a[Math.floor(Math.random()*a.length)];
+  const numQ=()=>{const opts=shuf([play,rnd(plays.filter(p=>p!==play))]);return {kind:"num",play,opts,ans:opts.indexOf(play)};};
+  const routeQ=pi=>{
+    const me=play.players[pi],seen={},opts=[{route:me.route,options:me.options,delay:me.delay}];seen[rsig(me)]=1;
+    const fits=x=>x.route.concat.apply(x.route,x.options.map(o=>o.pts)).every(q=>me.x+q.x>=.5&&me.x+q.x<=24.5); /* fremde Routen nur, wenn sie von hier aus im Feld bleiben */
+    const same=[],other=[];
+    plays.forEach(p=>p.players.forEach((x,i)=>{if(p!==play&&i===pi)same.push(x);else if(i>0&&i!==pi)other.push(x);}));
+    shuf(same).concat(shuf(other)).forEach(x=>{const s=rsig(x);if(opts.length<4&&!seen[s]&&fits(x)){seen[s]=1;opts.push({route:x.route,options:x.options,delay:x.delay});}});
+    if(opts.length<2)return null;
+    const order=shuf(opts.map((_,k)=>k));let top=8;
+    opts.forEach(x=>x.route.concat.apply(x.route,x.options.map(o=>o.pts)).forEach(q=>{top=Math.max(top,me.y+q.y+2.5);}));
+    return {kind:"route",play,pi,opts:order.map(k=>opts[k]),ans:order.indexOf(0),top:Math.min(21.5,top)};
+  };
+  const targetQ=()=>play.throw.to>0?{kind:"target",play,ans:play.throw.to}:null;
+  const both=plays.some(p=>p.throw.to>0&&p.throw.mode==="stop")&&plays.some(p=>p.throw.to>0&&p.throw.mode!=="stop");
+  const catchQ=()=>both&&play.throw.to>0?{kind:"catch",play,ans:play.throw.mode==="stop"?1:0}:null;
+  let c;
+  if(pos>0)c=[()=>routeQ(pos)];
+  else if(pos===0)c=shuf([targetQ,targetQ,catchQ,numQ]);
+  else c=shuf([()=>routeQ(1+Math.floor(Math.random()*4)),()=>routeQ(1+Math.floor(Math.random()*4)),targetQ,numQ]);
+  for(let i=0;i<c.length;i++){const q=c[i]();if(q)return q;}
+  return numQ();
+}
+function quizStart(){
+  const plays=state.off,st=qStore(),pos=st.pos,n=Math.min(10,plays.length*2),qs=[];
+  /* neue und geänderte Spielzüge zuerst, danach die mit den meisten Fehlern */
+  const w=p=>{const s=st.st[p.id+"|"+pos];return !s||s.h!==hsh(pack(p,null))?2:Math.max(.3,1+s.w*2-Math.min(s.r,4)*.2);};
+  let last=null;
+  for(let k=0;k<n;k++){
+    const c=plays.filter(p=>p!==last),tot=c.reduce((a,p)=>a+w(p),0);let r=Math.random()*tot,pick=c[c.length-1];
+    for(let i=0;i<c.length;i++){r-=w(c[i]);if(r<=0){pick=c[i];break;}}
+    last=pick;qs.push(qMake(pick,pos,plays));
+  }
+  quiz={stage:"q",qs,i:0,right:0,total:n,missed:[],sel:null,nums:qNums(),pos};
+}
+function quizAnswer(v){
+  const q=quiz&&quiz.stage==="q"&&quiz.qs[quiz.i];if(!q||quiz.sel!=null)return;
+  quiz.sel=v;const ok=v===q.ans;
+  if(!q.again){
+    const st=qStore(),key=q.play.id+"|"+quiz.pos,h=hsh(pack(q.play,null));
+    if(Object.keys(st.st).length>600)st.st={};
+    let s=st.st[key];if(!s||s.h!==h)s=st.st[key]={h,r:0,w:0};
+    if(ok){s.r++;quiz.right++;}else s.w++;
+    jset("-quiz",st);
+  }
+  if(!ok){
+    if(quiz.missed.indexOf(q.play)<0)quiz.missed.push(q.play);
+    if(!q.again)quiz.qs.splice(Math.min(quiz.i+3,quiz.qs.length),0,Object.assign({},q,{again:true})); /* kommt in dieser Runde noch einmal */
+  }
+  renderQuiz();
+}
+function openQuiz(){
+  endTool(true);stop();setSheet("");setView("quiz");
+  if(mob()&&location.hash!=="#lernen"){try{location.hash="lernen";}catch(e){}pushed=location.hash==="#lernen";}
+  renderAll();
+}
+function quizAct(a,el){
+  switch(a){
+    case "quizOpen":if(!quiz||quiz.stage==="end")quiz={stage:"start"};openQuiz();return;
+    case "quizPos":{const st=qStore();st.pos=+el.dataset.v;jset("-quiz",st);renderQuiz();return;}
+    case "quizGo":if(state.off.length>1){quizStart();renderQuiz();$("quiz").scrollTop=0;}return;
+    case "quizAns":quizAnswer(+el.dataset.v);return;
+    case "quizNext":if(!quiz||quiz.stage!=="q")return;quiz.i++;quiz.sel=null;if(quiz.i>=quiz.qs.length)quiz.stage="end";renderQuiz();$("quiz").scrollTop=0;return;
+    case "quizShow":{const q=quiz&&quiz.qs&&quiz.qs[quiz.i];if(!q||!state.off.some(p=>p.id===q.play.id))return;
+      ui.sel=null;state.curOff=q.play.id;openPlay();changed();playPause();return;}
+    case "quizEnd":quiz=null;goHome();return;
+    case "quizReset":quiz={stage:"start"};renderQuiz();$("quiz").scrollTop=0;return;
+  }
+}
+function renderQuiz(){
+  const el=$("quiz");
+  if(ui.view!=="quiz"){el.innerHTML="";return;}
+  if(!quiz)quiz={stage:"start"};
+  const st=qStore(),labels=state.off[0].players.map(p=>p.label);
+  let h="";
+  if(quiz.stage==="start"){
+    const b=qBand();
+    h='<section><h2>Lernen</h2>';
+    if(state.off.length<2)h+='<p class="hint">Zum Abfragen braucht es mindestens zwei Spielzüge.</p>';
+    else{
+      h+='<p class="hint">Ich spiele:</p><div class="row">'+[["Alle",-1]].concat(labels.map((l,i)=>[l,i])).map(x=>'<button class="b sm'+(st.pos===x[1]?" on":"")+'" data-act="quizPos" data-v="'+x[1]+'" aria-pressed="'+(st.pos===x[1])+'">'+esc(x[0])+'</button>').join("")+'</div>'+
+         '<p class="hint">'+(b?"Gefragt wird mit den Nummern des Wristbands „"+esc(b.name)+"“, so wie sie im Spiel angesagt werden.":"Gefragt wird mit den Namen der Spielzüge. Gibt es ein Offense-Wristband, fragt das Quiz mit dessen Nummern.")+'</p>'+
+         '<div class="row"><button class="b pri" data-act="quizGo">Los</button></div><p class="hint">'+Math.min(10,state.off.length*2)+' Fragen. Was du falsch hast, kommt öfter. Nichts davon verlässt dieses Gerät.</p>';
+    }
+    h+='</section>';
+  }else if(quiz.stage==="end"){
+    h='<section><h2>Geschafft</h2><div class="qbig">'+quiz.right+' von '+quiz.total+'</div><p class="hint">beim ersten Versuch richtig.</p>';
+    const miss=quiz.missed.filter(p=>state.off.indexOf(p)>=0);
+    if(miss.length){h+='<p class="hint">Diese Spielzüge noch einmal ansehen:</p><div class="tiles">';
+      miss.forEach(p=>{h+='<button class="tile" data-act="selOff" data-id="'+p.id+'">'+mini(p,null)+'<span>'+(quiz.nums[p.id]?"Nr. "+quiz.nums[p.id]+" · ":"")+esc(p.name)+'</span></button>';});h+='</div>';}
+    h+='<div class="row"><button class="b pri" data-act="quizGo">Noch eine Runde</button><button class="b" data-act="quizReset">Position wechseln</button><button class="b" data-act="quizEnd">Fertig</button></div></section>';
+  }else{
+    const q=quiz.qs[quiz.i],done=quiz.sel!=null,ok=done&&quiz.sel===q.ans,num=quiz.nums[q.play.id],name=esc(q.play.name),cls=k=>"qopt"+(done?(k===q.ans?" ok":k===quiz.sel?" no":""):"");
+    h='<section><p class="hint">Frage '+(quiz.i+1)+' von '+quiz.qs.length+(q.again?" · noch einmal":"")+'</p>'+
+      (num?'<div class="qbig">Nr. '+num+'</div>'+(q.kind==="num"&&!done?"":'<p class="hint">'+name+'</p>'):'<div class="qbig">'+name+'</div>');
+    if(q.kind==="route"){
+      h+='<p>Du bist <b>'+esc(q.play.players[q.pi].label)+'</b>. Welche Route läufst du?</p><div class="qgrid">';
+      q.opts.forEach((o,k)=>{h+='<button class="'+cls(k)+'" data-act="quizAns" data-v="'+k+'"'+(done?" disabled":"")+' aria-label="Route '+(k+1)+'">'+qSvg(q.play,{hi:q.pi,routes:"hi",alt:o,top:q.top})+'</button>';});
+      h+='</div>';
+    }else if(q.kind==="target"){
+      h+='<p>Auf wen geht der Wurf? Tippe den Spieler an.</p><div class="qfull">'+qSvg(q.play,done?{routes:"all",ok:q.ans,no:ok?-1:quiz.sel}:{tap:true,top:9})+'</div>';
+    }else if(q.kind==="catch"){
+      h+='<p>Fängt <b>'+esc(q.play.players[q.play.throw.to].label)+'</b> den Ball im Lauf oder im Stand?</p><div class="row">'+["im Lauf","im Stand am Routenende"].map((t,k)=>'<button class="b '+cls(k)+'" data-act="quizAns" data-v="'+k+'"'+(done?" disabled":"")+'>'+t+'</button>').join("")+'</div>';
+    }else{
+      h+='<p>Welcher Spielzug ist das?</p><div class="qgrid">';
+      q.opts.forEach((p,k)=>{h+='<button class="'+cls(k)+'" data-act="quizAns" data-v="'+k+'"'+(done?" disabled":"")+' aria-label="Spielzug '+(k+1)+'">'+qSvg(p,{routes:"all"})+'</button>';});
+      h+='</div>';
+    }
+    if(done){
+      h+='<p class="hint act" role="status"><b>'+(ok?"Richtig.":"Nicht ganz.")+'</b>'+(ok?"":q.kind==="route"?" Die richtige Route ist grün umrandet.":q.kind==="target"?" Der Ball geht auf "+esc(q.play.players[q.ans].label)+".":q.kind==="catch"?" Richtig ist: "+(q.ans?"im Stand":"im Lauf")+".":" Der richtige Spielzug ist grün umrandet.")+'</p>';
+      h+='<div class="row"><button class="b pri" data-act="quizNext">'+(quiz.i+1<quiz.qs.length?"Weiter":"Auswertung")+'</button><button class="b" data-act="quizShow">Im Feld abspielen</button></div>';
+      /* der ganze Spielzug zum Einprägen, unter den Knöpfen, damit „Weiter“ ohne Scrollen erreichbar bleibt */
+      if(q.kind==="route"||q.kind==="catch")h+='<div class="qfull">'+qSvg(q.play,{routes:"all",hi:q.kind==="route"?q.pi:q.play.throw.to})+'</div>';
+    }
+    h+='<div class="row" style="margin-top:14px"><button class="b sm" data-act="quizReset">Runde abbrechen</button></div></section>';
+  }
+  el.innerHTML=h;
+}
 function setDef(id){endTool(true);if(ui.side==="def")ui.sel=null;state.curDef=id||null;changed();}
 function clone(o,name){const c=JSON.parse(JSON.stringify(o));c.id=uid();c.name=name;return c;}
 function act(a,el){
   const play=curPlay(),call=curCall(),p=ui.side==="off"&&ui.sel!=null?play.players[ui.sel]:null;
-  if(ui.team&&TEAM_OK.indexOf(a)<0&&a.indexOf("team")!==0)return;
+  if(ui.team&&TEAM_OK.indexOf(a)<0&&a.indexOf("team")!==0&&a.indexOf("quiz")!==0)return;
   msg="";shown="";
   if(a.indexOf("team")===0){teamAct(a,el);return;}
-  if(a==="sheet"&&ui.view==="band")return;
+  if(a.indexOf("quiz")===0){quizAct(a,el);return;}
+  if(a==="sheet"&&(ui.view==="band"||ui.view==="quiz"))return;
   if(a==="sheet"){setSheet(ui.sheet===el.dataset.s?"":el.dataset.s,el.dataset.top);return;}
   if(["play","draw","home","jump","selOff","selDef","newOff","newDef","dupOff","dupDef","delOff","delDef","toolRoute","toolOpt","mirror","useBest"].indexOf(a)>=0)setSheet("");
   $("toast").hidden=true;
