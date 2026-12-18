@@ -111,6 +111,19 @@ Ohne das fragt die App einmal nach der Adresse; ein eingefügter Beitrittslink b
 Wer den Server betreibt, verarbeitet personenbezogene Daten der Trainer (Name, E-Mail) und braucht dafür eine
 Datenschutzerklärung auf der Seite; das Webhosting schreibt zusätzlich eigene Zugriffsprotokolle.
 
+## Plesk mit Git
+
+Statt das Paket von Hand hochzuladen, kann Plesk die Seite direkt aus dem Repository ziehen. Der Branch `plesk` enthält nur die fertige Seite (`index.html`, Schriften, `api.php`), nicht das übrige Repository.
+
+1. In Plesk bei der Domain oder Subdomain **Git** öffnen, **Remote-Repository** wählen und `https://github.com/ClaudioSt/flag-route.git` eintragen (öffentlich, kein Schlüssel nötig).
+2. Branch `plesk`, Bereitstellungspfad das Web-Verzeichnis der Domain (z. B. `/httpdocs`), Bereitstellung **automatisch**.
+3. Optional: die von Plesk angezeigte Webhook-Adresse in GitHub unter Settings → Webhooks eintragen (Push-Ereignis). Dann kommt jede Auslieferung ohne Klick an; sonst in Plesk „Jetzt abrufen“.
+4. Einmal `https://deine-domain/api.php?selftest` öffnen.
+
+Ausgeliefert wird mit `./deploy.sh`: Das Skript lässt die Tests laufen und schreibt die Seite erst danach auf `plesk`. Ein Push auf `main` allein ändert auf dem Server nichts.
+
+Daten und Schlüssel (`flagplaybook-data/`) liegen neben dem Web-Verzeichnis und damit außerhalb des Bereitstellungspfads; eine Auslieferung fasst sie nicht an.
+
 ## Tests
 
     node tests/smoke.js
