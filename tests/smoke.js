@@ -232,6 +232,29 @@ const ok=(cond,what)=>{console.log((cond?'ok   ':'FAIL ')+what);if(!cond)failed+
   ok(await cp.locator('#cs-std [data-act=csOk]').innerText()==='✓ 0'&&/Letztes Spiel/.test(await cp.locator('#calls').innerText()),'Neues Spiel leert die Strichliste, das letzte bleibt lesbar');
   await cp.click('#cs-std [data-act=selOff]');
   ok(await cp.evaluate(()=>document.body.dataset.view==='play'),'Pfeil öffnet den Spielzug');
+  await cp.evaluate(()=>window.ffBack());await cp.waitForFunction(()=>document.body.dataset.view==='calls');
+  ok(true,'Zurück aus dem Spielzug führt wieder ins Call Sheet');
+  /* Korrigieren, offene Liste, feste Reihenfolge, beschädigte Strichliste */
+  await cp.click('#cs-std [data-act=csOk]');await cp.click('[data-act=csFix]');await cp.click('#cs-std [data-act=csOk]');
+  ok(await cp.locator('#cs-std [data-act=csOk]').innerText()==='✓ 0','Korrigieren zieht einen Strich ab');
+  await cp.click('[data-act=csFix]');
+  await cp.click('details[data-k=rest] summary');await cp.click('details[data-k=rest] [data-act=csOk]');
+  ok(await cp.evaluate(()=>document.querySelector('details[data-k=rest]').open),'„Ohne Situation“ bleibt beim Zählen offen');
+  await cp.click('[data-act=csSort]');
+  const o1=await cp.locator('details[data-k=rest] .cname').allInnerTexts();
+  ok(await cp.locator('[data-act=csSort]').getAttribute('aria-pressed')==='true'&&o1.length>=1,'Sortierung nach Bilanz');
+  await cp.click('[data-act=csSort]');
+  await cp.evaluate(()=>{const g=JSON.parse(localStorage.getItem('ffpb-draft-v1-spiel'));g.last={rows:[null,{name:'<img src=x onerror=window.__x=1>',ok:'x',no:2}]};localStorage.setItem('ffpb-draft-v1-spiel',JSON.stringify(g));});
+  await cp.reload();await cp.waitForSelector('#calls section');
+  ok(await cp.evaluate(()=>document.body.dataset.view==='calls'&&!window.__x)&&await cp.locator('#cs-std .crow').count()===1&&/Letztes Spiel/.test(await cp.locator('#calls').innerText()),'beschädigte Strichliste verhindert den Start nicht');
+  await cp.evaluate(()=>{while(document.body.dataset.view!=='home')window.ffBack();});
+  await cp.waitForTimeout(300);await cp.evaluate(()=>{if(document.body.dataset.view!=='home')window.ffBack();});
+  await cp.waitForFunction(()=>document.body.dataset.view==='home');
+  /* eine Station antippen legt keinen Wurf fest: der Prüfcode eines Wristbands bleibt */
+  await cp.evaluate(()=>{const s=JSON.parse(localStorage.getItem('ffpb-draft-v1'));s.state.off[1].throw.to=-1;delete s.state.off[1].reads;localStorage.setItem('ffpb-draft-v1',JSON.stringify(s));});
+  await cp.reload();await cp.locator('.tile').nth(1).tap();await cp.locator('#nav [data-act=sheet]').tap();await cp.click('[data-act=readTog][data-i="3"]');
+  const c2=(await cst()).off[1];
+  ok(c2.throw.to===-1&&c2.reads.join()==='3','Lesereihenfolge legt keinen Wurf fest');
   await cp.evaluate(()=>{while(document.body.dataset.view!=='home')window.ffBack();});
   /* QB lernt die Reihenfolge */
   await cp.evaluate(()=>localStorage.setItem('ffpb-draft-v1-quiz',JSON.stringify({pos:0,st:{}})));

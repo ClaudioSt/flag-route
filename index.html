@@ -728,7 +728,7 @@ function renderField(){
       '<text y="-.05" font-size=".72" font-weight="700" fill="#fff" text-anchor="middle">'+esc(d.label)+'</text></g>';
   });
   /* Lesereihenfolge: beim Abspielen wandert die Hervorhebung bis zum Wurf von Station zu Station */
-  const rds=play.reads||[],rAct=ui.mode==="play"&&t>0&&rds.length?Math.min(rds.length-1,Math.floor(t/(((s.th?s.th.tr:3)||3)/rds.length))):-1;
+  const rds=play.reads||[],rN=rds.indexOf(play.throw.to)>=0?rds.indexOf(play.throw.to)+1:rds.length,rAct=ui.mode==="play"&&t>0&&rds.length?Math.min(rN-1,Math.floor(t/(((s.th?s.th.tr:3)||3)/rN))):-1;
   O.forEach((p,i)=>{
     const q=op_[i],sel=ui.side==="off"&&ui.sel===i,rk=rds.indexOf(i);
     const shape=i===1?'<rect x="-.8" y="-.8" width="1.6" height="1.6" rx=".15" fill="'+COL[i]+'" stroke="#5a3d00" stroke-width=".07"/>'
@@ -999,7 +999,7 @@ function renderTime(){
   if(cb){const txt="Bei einem Wurf jetzt am besten: "+curPlay().players[cb.j].label+" ("+f1(cb.free)+" s Vorsprung vor dem ersten Verteidiger).";if(nb.textContent!==txt)nb.textContent=txt;}
   nb.hidden=!cb;nb.className=cb?"main":"";n0.className=cb?"":"main";
 }
-function renderAll(){renderLists();renderPanel();renderField();renderBar();renderHead();renderBand();renderQuiz();renderCalls();}
+function renderAll(){renderLists();renderPanel();renderField();renderBar();renderHead();renderBand();renderQuiz();try{renderCalls();}catch(e){$("calls").innerHTML='<section><p class="hint act">Die Strichliste ließ sich nicht lesen.</p></section>';}}
 
 /* ---------- Wristbands ----------
    Ein Band ist eine nummerierte Auswahl von Spielzügen oder Verteidigungen. Die Karte wird einmal als Liste von
@@ -1279,7 +1279,7 @@ function openPlay(){
   const was=ui.view;setView("play");ui.pick=false;
   if(was==="quiz")renderQuiz();
   if(was==="calls")renderCalls();
-  if((was==="band"&&location.hash==="#band")||(was==="quiz"&&location.hash==="#lernen")||(was==="calls"&&location.hash==="#callsheet")){try{history.replaceState(null,"",location.pathname+location.search+"#spielzug");}catch(e){}return;}
+  if((was==="band"&&location.hash==="#band")||(was==="quiz"&&location.hash==="#lernen")){try{history.replaceState(null,"",location.pathname+location.search+"#spielzug");}catch(e){}return;}
   if(mob()&&location.hash!=="#spielzug"){try{location.hash="spielzug";}catch(e){}pushed=location.hash==="#spielzug";}
 }
 function goHome(){
@@ -1814,7 +1814,7 @@ function teamLists(){
 }
 function teamStart(joining){
   if(!TEAM)return;
-  if(!joining){if(jget("-ansicht")==="team"&&joined()&&joined().doc)teamOpen();teamRefresh(true);}
+  if(!joining){const cs=location.hash==="#callsheet";if(jget("-ansicht")==="team"&&joined()&&joined().doc){teamOpen();if(cs&&ui.team)openCalls();}teamRefresh(true);}
   teamCheck();
   /* wer die Seite offen lässt, bekommt den neuen Stand beim Zurückkommen */
   document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Date.now()-refreshed>60000){teamRefresh(true);teamCheck();}});
@@ -1827,7 +1827,7 @@ function qStore(){
   return {pos:ok&&[0,1,2,3,4].indexOf(q.pos)>=0?q.pos:-1,st:ok?q.st:{}};
 }
 /* Wurde das Playbook seit Beginn der Runde geändert, stimmen Fragen und Antworten nicht mehr */
-const qHash=p=>hsh(pack(p,null)+JSON.stringify(p.reads||[]));
+const qHash=p=>hsh(pack(p,null)+((p.reads||[]).length?JSON.stringify(p.reads):""));
 function quizStale(){
   if(!quiz||!quiz.qs)return false;
   const cur=p=>state.off.find(x=>x.id===p.id);
@@ -2004,28 +2004,30 @@ function csStore(){
 }
 const csCount=(g,id)=>{const c=g.t[id];return {ok:Math.max(0,Math.round(+(c&&c.ok))||0),no:Math.max(0,Math.round(+(c&&c.no))||0)};};
 function openCalls(){
-  endTool(true);stop();setSheet("");setView("calls");
+  endTool(true);stop();setSheet("");setView("calls");ui.csOrd=null;ui.csFix=false;
   if(mob()&&location.hash!=="#callsheet"){try{location.hash="callsheet";}catch(e){}pushed=location.hash==="#callsheet";}
   renderAll();
 }
 function csMark(id,k,d){
   const g=csStore(),c=csCount(g,id);if(!state.off.some(p=>p.id===id))return;
   if(!g.start)g.start=Math.floor(Date.now()/1000);
-  c[k]=Math.max(0,c[k]+d);g.t[id]=c;jset("-spiel",g);
+  c[k]=Math.max(0,c[k]+d);c.name=state.off.find(p=>p.id===id).name;if(c.ok+c.no)g.t[id]=c;else delete g.t[id];jset("-spiel",g);
 }
 function csAct(a,el){
   switch(a){
     case "csOpen":openCalls();return;
     case "csVs":ui.csVs=ui.csVs===el.dataset.k?"":el.dataset.k;renderCalls();return;
-    case "csSort":ui.csSort=!ui.csSort;renderCalls();return;
+    case "csSort":ui.csSort=!ui.csSort;ui.csOrd=null;renderCalls();return;
+    case "csFix":ui.csFix=!ui.csFix;renderCalls();return;
     case "csJump":{const t=document.getElementById("cs-"+el.dataset.k);if(t)t.scrollIntoView({block:"start"});return;}
     case "csOk":case "csNo":{const k=a==="csOk"?"ok":"no",p=state.off.find(x=>x.id===el.dataset.id);if(!p)return;
+      if(ui.csFix){csMark(p.id,k,-1);ui.csLast=null;$("toast").hidden=true;renderCalls();return;}
       csMark(p.id,k,1);ui.csLast={id:p.id,k};renderCalls();toast((k==="ok"?"✓ gezählt: ":"✗ gezählt: ")+p.name,"csUndo");return;}
     case "csUndo":if(ui.csLast){csMark(ui.csLast.id,ui.csLast.k,-1);ui.csLast=null;$("toast").hidden=true;renderCalls();}return;
     case "csNew":{const g=csStore(),n=Object.keys(g.t).length;
       if(!n){say("Die Strichliste ist leer.");return;}
       /* Namen mitnehmen: das letzte Spiel bleibt lesbar, auch wenn Spielzüge später umbenannt oder gelöscht werden */
-      const rows=state.off.map(p=>{const c=csCount(g,p.id);return {name:p.name,ok:c.ok,no:c.no};}).filter(r=>r.ok+r.no>0);
+      const rows=Object.keys(g.t).slice(0,200).map(id=>{const c=csCount(g,id),p=state.off.find(x=>x.id===id);return {name:p?p.name:String(g.t[id]&&g.t[id].name||"Gelöschter Spielzug").slice(0,60),ok:c.ok,no:c.no};}).filter(r=>r.ok+r.no>0);
       jset("-spiel",{start:0,t:{},last:{start:g.start,end:Math.floor(Date.now()/1000),rows}});ui.csLast=null;renderCalls();say("Neues Spiel. Das letzte steht unten auf dem Call Sheet.");return;}
   }
 }
@@ -2040,23 +2042,30 @@ function renderCalls(){
       '<button class="b cbtn okb" data-act="csOk" data-id="'+p.id+'" aria-label="'+esc(p.name)+' hat funktioniert, bisher '+c.ok+'">✓ '+c.ok+'</button>'+
       '<button class="b cbtn nob" data-act="csNo" data-id="'+p.id+'" aria-label="'+esc(p.name)+' hat nicht funktioniert, bisher '+c.no+'">✗ '+c.no+'</button>'+
       '<button class="b cbtn" data-act="selOff" data-id="'+p.id+'" aria-label="'+esc(p.name)+' öffnen">›</button></div>';};
-  const list=a=>(ui.csSort?a.slice().sort((x,y)=>bal(y)-bal(x)):a).map(row).join("");
+  /* die Reihenfolge nach Bilanz steht fest, solange gezählt wird: sonst rutscht die Zeile unter dem Finger weg */
+  if(ui.csSort&&!ui.csOrd)ui.csOrd=state.off.slice().sort((x,y)=>bal(y)-bal(x)).map(p=>p.id);
+  const rank=p=>{const k=ui.csOrd.indexOf(p.id);return k<0?1e9:k;};
+  const list=a=>(ui.csSort?a.slice().sort((x,y)=>rank(x)-rank(y)):a).map(row).join("");
+  const wasOpen=k=>{const d=el.querySelector('details[data-k="'+k+'"]');return d?d.open:null;};
+  const oRest=wasOpen("rest"),oLast=wasOpen("last");
   const groups=Object.keys(SITS).map(k=>[k,plays.filter(p=>(p.situations||[]).indexOf(k)>=0)]).filter(x=>x[1].length);
   const rest=plays.filter(p=>!(p.situations||[]).length);
-  let tot={ok:0,no:0};state.off.forEach(p=>{const c=csCount(g,p.id);tot.ok+=c.ok;tot.no+=c.no;});
+  let tot={ok:0,no:0};Object.keys(g.t).forEach(id=>{const c=csCount(g,id);tot.ok+=c.ok;tot.no+=c.no;});
   let h='<section><h2>Call Sheet</h2><div class="row"><span class="hint">Gut gegen:</span>'+
     Object.keys(VS).map(k=>'<button class="b sm'+(vsF===k?" on":"")+'" data-act="csVs" data-k="'+k+'" aria-pressed="'+(vsF===k)+'">'+VS[k]+'</button>').join("")+
-    '<button class="b sm'+(ui.csSort?" on":"")+'" data-act="csSort" aria-pressed="'+!!ui.csSort+'">Nach Bilanz</button></div>';
+    '<button class="b sm'+(ui.csSort?" on":"")+'" data-act="csSort" aria-pressed="'+!!ui.csSort+'">Nach Bilanz</button>'+
+    '<button class="b sm'+(ui.csFix?" on":"")+'" data-act="csFix" aria-pressed="'+!!ui.csFix+'">Korrigieren</button></div>'+
+    (ui.csFix?'<p class="hint act">Korrigieren ist an: ✓ und ✗ ziehen jetzt einen Strich ab.</p>':"");
   if(groups.length>1)h+='<div class="row">'+groups.map(x=>'<button class="b sm" data-act="csJump" data-k="'+x[0]+'">'+SITS[x[0]]+'</button>').join("")+'</div>';
   if(!groups.length)h+='<p class="hint act">'+(vsF?"Kein Spielzug ist als „gut gegen "+VS[vsF]+"“ markiert.":"Noch ist kein Spielzug einer Situation zugeordnet.")+(ui.team?"":" Das geht in den Einstellungen des Spielzugs unter „Call Sheet“.")+'</p>';
   h+='</section>';
   groups.forEach(x=>{h+='<section id="cs-'+x[0]+'"><h2>'+SITS[x[0]]+'</h2>'+list(x[1])+'</section>';});
-  if(rest.length)h+='<section><details'+(groups.length?"":" open")+'><summary>Ohne Situation ('+rest.length+')</summary><div class="clist">'+list(rest)+'</div></details></section>';
+  if(rest.length)h+='<section><details data-k="rest"'+((oRest==null?!groups.length:oRest)?" open":"")+'><summary>Ohne Situation ('+rest.length+')</summary><div class="clist">'+list(rest)+'</div></details></section>';
   h+='<section><p class="hint">'+(g.start?"Dieses Spiel seit "+when(g.start)+": <b>"+tot.ok+" ✓ · "+tot.no+" ✗</b>.":"Strichliste: nach jedem Spielzug ✓ oder ✗ tippen.")+' Die Strichliste bleibt auf diesem Gerät.</p>'+
     '<div class="row"><button class="b sm" data-act="csNew"'+(tot.ok+tot.no?"":" disabled")+'>Neues Spiel</button></div>';
   if(g.last&&Array.isArray(g.last.rows)&&g.last.rows.length){
-    h+='<details><summary>Letztes Spiel'+(g.last.end?" (bis "+when(+g.last.end||0)+")":"")+'</summary><div class="clist">'+
-      g.last.rows.slice(0,60).sort((a,b)=>(b.ok-b.no)-(a.ok-a.no)).map(r=>'<div class="crow"><span class="cname">'+esc(String(r.name).slice(0,60))+'</span><span>'+(Math.round(+r.ok)||0)+' ✓ · '+(Math.round(+r.no)||0)+' ✗</span></div>').join("")+'</div></details>';
+    h+='<details data-k="last"'+(oLast?" open":"")+'><summary>Letztes Spiel'+(g.last.end?" (bis "+when(+g.last.end||0)+")":"")+'</summary><div class="clist">'+
+      g.last.rows.filter(r=>r&&typeof r==="object").slice(0,60).sort((a,b)=>(b.ok-b.no)-(a.ok-a.no)).map(r=>'<div class="crow"><span class="cname">'+esc(String(r.name).slice(0,60))+'</span><span>'+(Math.round(+r.ok)||0)+' ✓ · '+(Math.round(+r.no)||0)+' ✗</span></div>').join("")+'</div></details>';
   }
   el.innerHTML=h+'</section>';
 }
@@ -2131,7 +2140,7 @@ function act(a,el){
     case "share":share();return;
     case "readTog":{const i=+el.dataset.i;if([1,2,3,4].indexOf(i)<0)return;pushUndo();const rd=(play.reads||[]).slice(),k=rd.indexOf(i);
       if(k>=0)rd.splice(k,1);else rd.push(i);
-      if(rd.length){play.reads=rd;if(play.throw.to<0)play.throw.to=rd[0];}else{delete play.reads;delete play.readNote;}
+      if(rd.length){play.reads=rd;}else{delete play.reads;delete play.readNote;}
       changed();return;}
     case "readClr":pushUndo();delete play.reads;delete play.readNote;changed();return;
     case "sitTog":case "vsTog":{const f=a==="sitTog"?"situations":"vs",map=a==="sitTog"?SITS:VS,k=el.dataset.k;if(!map[k])return;pushUndo();

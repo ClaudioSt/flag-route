@@ -55,6 +55,14 @@ gefragt wird nach der eigenen Route (Kacheln mit Option und Verzögerung), als Q
 ganzen Spielzug. Gibt es ein Offense-Wristband, nennt die Frage dessen Nummer statt des Namens. Falsche Antworten kommen
 in der Runde noch einmal, schwache Spielzüge in späteren Runden öfter. Der Lernstand liegt nur auf dem Gerät.
 
+## Lesereihenfolge
+
+In den Einstellungen eines Spielzugs legt der Trainer fest, in welcher Reihenfolge der QB die Anspielstationen ansieht (antippen in der Reihenfolge, erneut antippen entfernt), dazu optional einen kurzen Hinweis. Im Feld tragen die Stationen ihre Nummer, beim Abspielen wandert die Hervorhebung mit. Der Lernmodus fragt die Reihenfolge beim QB ab. Die Reihenfolge ist unabhängig vom festgelegten Wurf und steht weder im Spielzug-Link noch auf der Wristband-Karte.
+
+## Call Sheet
+
+Jeder Spielzug kann Situationen (Standard, Kurz / No-Run-Zone, Lang, Extrapunkt 1, Extrapunkt 2) und „gut gegen“ (Mann, Zone, Blitz) tragen. Das Call Sheet in der Übersicht zeigt die Spielzüge nach Situation, mit Wristband-Nummer, Filter und einer Strichliste „hat funktioniert / nicht“. Die Strichliste liegt nur auf dem Gerät, nicht im Playbook und nicht beim Team. „Neues Spiel“ leert sie, das letzte Spiel bleibt lesbar.
+
 ## Videos
 
 Zu jedem Spielzug lassen sich bis zu fünf Video-Links hinterlegen (nur https, zum Beispiel YouTube „nicht gelistet“ oder
@@ -116,7 +124,7 @@ wenn eine Erwartung nicht stimmt. Vor jedem Push ausführen.
 
 Voraussetzungen: JDK, Android SDK mit `platforms;android-34` und `build-tools;34.0.0`.
 
-    ANDROID_SDK=/pfad/zum/sdk VERSION_CODE=8 VERSION_NAME=0.8 android/build.sh
+    ANDROID_SDK=/pfad/zum/sdk VERSION_CODE=9 VERSION_NAME=0.9 android/build.sh
 
 Ergebnis: `FlagPlaybook.apk` im Projektordner.
 
