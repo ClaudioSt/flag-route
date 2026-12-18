@@ -199,6 +199,53 @@ const ok=(cond,what)=>{console.log((cond?'ok   ':'FAIL ')+what);if(!cond)failed+
   await qp.evaluate(()=>{if(document.body.dataset.view!=='home')window.ffBack();});
   ok(await qp.locator('[data-act=quizOpen]').innerText()==='Spielzüge lernen','nach einer Änderung am Playbook beginnt die Runde neu');
 
+  /* Lesereihenfolge und Call Sheet */
+  const cc=await b.newContext(devices['Pixel 7']),cp=await cc.newPage();cp.on('pageerror',e=>errs.push('Call Sheet: '+e.message));
+  await cp.goto(URL_);
+  const cst=()=>cp.evaluate(()=>JSON.parse(localStorage.getItem('ffpb-draft-v1')).state);
+  await cp.locator('.tile').first().tap();await cp.locator('#nav [data-act=sheet]').tap();
+  await cp.click('[data-act=readTog][data-i="2"]');await cp.click('[data-act=readTog][data-i="4"]');await cp.click('[data-act=readTog][data-i="3"]');await cp.click('[data-act=readTog][data-i="4"]');
+  ok(JSON.stringify((await cst()).off[0].reads)==='[2,3]','Lesereihenfolge: antippen fügt an, erneut antippen entfernt');
+  await cp.fill('#f-readNote','gegen Zone mit Z');await cp.locator('#f-readNote').blur();
+  await cp.click('[data-act=sitTog][data-k=std]');await cp.click('[data-act=sitTog][data-k=xp1]');await cp.click('[data-act=vsTog][data-k=man]');
+  const c0=(await cst()).off[0];
+  ok(c0.readNote==='gegen Zone mit Z'&&c0.situations.join()==='std,xp1'&&c0.vs.join()==='man','Hinweis, Situationen und „gut gegen“ gespeichert');
+  await cp.evaluate(()=>window.ffBack());
+  ok(/Lesereihenfolge: 1 X › 2 Y \(gegen Zone mit Z\)/.test(await cp.locator('#notes').innerText())&&await cp.locator('#field g[data-kind=p] g[pointer-events=none]').count()===2,'Reihenfolge steht unter dem Feld und als Nummern an den Spielern');
+  await cp.evaluate(()=>window.ffImport(JSON.stringify({v:1,off:[Object.assign(JSON.parse(localStorage.getItem('ffpb-draft-v1')).state.off[0],{reads:[9,2,2,'x',3,0],situations:['std','<b>'],vs:'man'}),JSON.parse(localStorage.getItem('ffpb-draft-v1')).state.off[1]],def:[]})));
+  const c1=(await cst()).off[0];
+  ok(JSON.stringify(c1.reads)==='[2,3]'&&c1.situations.join()==='std'&&!c1.vs,'eingelesene Angaben werden geprüft');
+  await cp.evaluate(()=>{while(document.body.dataset.view!=='home')window.ffBack();});
+  await cp.click('[data-act=csOpen]');
+  ok(await cp.evaluate(()=>document.body.dataset.view==='calls'&&location.hash==='#callsheet')&&await cp.locator('#cs-std .crow').count()===1&&/Ohne Situation \(1\)/.test(await cp.locator('#calls').innerText()),'Call Sheet: nach Situation gruppiert, der Rest eingeklappt');
+  await cp.click('#cs-std [data-act=csOk]');
+  ok(await cp.locator('#cs-std [data-act=csOk]').innerText()==='✓ 1','✓ zählt');
+  await cp.click('#toast [data-act=csUndo]');
+  ok(await cp.locator('#cs-std [data-act=csOk]').innerText()==='✓ 0','Fehltipp lässt sich zurücknehmen');
+  await cp.click('#cs-std [data-act=csOk]');await cp.click('#cs-std [data-act=csOk]');await cp.click('#cs-std [data-act=csNo]');
+  const before=JSON.stringify(await cst());await cp.reload();await cp.waitForSelector('#cs-std');
+  ok(await cp.locator('#cs-std [data-act=csOk]').innerText()==='✓ 2'&&await cp.locator('#cs-std [data-act=csNo]').innerText()==='✗ 1'&&/2 ✓ · 1 ✗/.test(await cp.locator('#calls').innerText()),'Strichliste übersteht das Neuladen');
+  ok(JSON.stringify(await cst())===before&&!/"ok":2/.test(before),'Strichliste liegt nicht im Playbook');
+  await cp.click('[data-act=csVs][data-k=zone]');
+  ok(/Kein Spielzug ist als/.test(await cp.locator('#calls').innerText()),'Filter „gut gegen Zone“ ohne Treffer sagt das');
+  await cp.click('[data-act=csVs][data-k=zone]');await cp.click('[data-act=csNew]');
+  ok(await cp.locator('#cs-std [data-act=csOk]').innerText()==='✓ 0'&&/Letztes Spiel/.test(await cp.locator('#calls').innerText()),'Neues Spiel leert die Strichliste, das letzte bleibt lesbar');
+  await cp.click('#cs-std [data-act=selOff]');
+  ok(await cp.evaluate(()=>document.body.dataset.view==='play'),'Pfeil öffnet den Spielzug');
+  await cp.evaluate(()=>{while(document.body.dataset.view!=='home')window.ffBack();});
+  /* QB lernt die Reihenfolge */
+  await cp.evaluate(()=>localStorage.setItem('ffpb-draft-v1-quiz',JSON.stringify({pos:0,st:{}})));
+  await cp.click('[data-act=quizOpen]');await cp.click('[data-act=quizGo]');
+  let readsOk=null;
+  for(let i=0;i<20&&readsOk===null;i++){
+    if(await cp.locator('[data-act=quizGo]').count())await cp.click('[data-act=quizGo]');
+    if(/in der richtigen Reihenfolge/.test(await cp.locator('#quiz').innerText())){
+      for(const v of [2,3]){const g=cp.locator('.qfull g[data-act=quizAns][data-v="'+v+'"] circle').first(),bx=await g.boundingBox();await cp.mouse.click(bx.x+bx.width/2,bx.y+bx.height/2);}
+      readsOk=/Richtig/.test(await cp.locator('#quiz [role=status]').innerText())&&/gegen Zone mit Z/.test(await cp.locator('#quiz [role=status]').innerText());
+    }else{await cp.locator('#quiz [data-act=quizAns]').first().click({force:true});await cp.click('[data-act=quizNext]');}
+  }
+  ok(readsOk===true,'QB: Stationen in der richtigen Reihenfolge antippen');
+
   ok(errs.length===0,'keine Skriptfehler'+(errs.length?': '+errs.join(' | '):''));
   await b.close();
   console.log(failed?failed+' Erwartung(en) nicht erfüllt':'Alles in Ordnung');
