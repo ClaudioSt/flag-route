@@ -180,6 +180,24 @@ const ok=(cond,what)=>{console.log((cond?'ok   ':'FAIL ')+what);if(!cond)failed+
   await qp.click('[data-act=quizShow]');await qp.waitForTimeout(300);
   ok(await qp.evaluate(()=>document.body.dataset.view==='play'&&document.body.dataset.mode==='play'),'„Im Feld abspielen“ öffnet den Spielzug');
   ok(await qp.evaluate(()=>window.ffBack())&&await qp.evaluate(()=>window.ffBack())&&await qp.locator('[data-act=quizOpen]').innerText()==='Lernen fortsetzen','danach lässt sich die Runde fortsetzen');
+  /* dicht stehende Spieler: der angetippte zählt, nicht der Nachbar */
+  await qp.evaluate(()=>{const d=JSON.parse(localStorage.getItem('ffpb-draft-v1'));d.state.off.forEach(p=>{p.players[3].x=20;p.players[4].x=22.2;p.throw.to=3;});localStorage.setItem('ffpb-draft-v1',JSON.stringify(d));localStorage.setItem('ffpb-draft-v1-quiz',JSON.stringify({pos:0,st:{}}));});
+  await qp.reload();await qp.click('[data-act=quizOpen]');await qp.click('[data-act=quizGo]');
+  let hitOk=null;
+  for(let i=0;i<14&&hitOk===null;i++){
+    if(await qp.locator('[data-act=quizGo]').count())await qp.click('[data-act=quizGo]');
+    const g=qp.locator('.qfull g[data-act=quizAns][data-v="3"] circle');
+    if(await g.count()){const bx=await g.first().boundingBox();await qp.mouse.click(bx.x+bx.width/2,bx.y+bx.height/2);hitOk=/Richtig/.test(await qp.locator('#quiz [role=status]').innerText());}
+    else{await qp.locator('#quiz [data-act=quizAns]').first().click();await qp.click('[data-act=quizNext]');}
+  }
+  ok(hitOk===true,'Wurfziel: Tippen auf die Mitte eines Spielers trifft diesen, auch neben einem Nachbarn');
+  await qp.keyboard.press('Space');
+  ok(await qp.evaluate(()=>document.body.dataset.mode)!=='play','Leertaste startet im Lernmodus nichts');
+  /* Playbook während der Runde geändert: die Runde beginnt neu */
+  await qp.evaluate(()=>window.ffBack());
+  await qp.evaluate(()=>window.ffImport(JSON.stringify(JSON.parse(localStorage.getItem('ffpb-draft-v1')).state).replace(/"to":3/g,'"to":2')));
+  await qp.evaluate(()=>{if(document.body.dataset.view!=='home')window.ffBack();});
+  ok(await qp.locator('[data-act=quizOpen]').innerText()==='Spielzüge lernen','nach einer Änderung am Playbook beginnt die Runde neu');
 
   ok(errs.length===0,'keine Skriptfehler'+(errs.length?': '+errs.join(' | '):''));
   await b.close();

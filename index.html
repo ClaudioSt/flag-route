@@ -119,8 +119,11 @@ body[data-view="quiz"] #quiz{display:flex}
 button.qopt{all:unset;box-sizing:border-box;display:block;border:3px solid var(--line);border-radius:8px;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent}
 button.qopt:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .qopt svg,.qfull svg{display:block;width:100%;height:auto}
+button.qopt{position:relative}
 .qopt.ok{border-color:#1f9d57}.qopt.no{border-color:var(--warn)}
-button.b.qopt{display:inline-block;border-width:3px;padding:6px 10px}
+.qopt.ok::after,.qopt.no::after{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:700 16px/1 var(--body,sans-serif);color:#fff}
+.qopt.ok::after{content:"✓";background:#1f9d57}.qopt.no::after{content:"✗";background:var(--warn)}
+.b.qtxt.ok{border-color:#1f9d57;border-width:2px;opacity:1}.b.qtxt.no{border-color:var(--warn);border-width:2px;opacity:1}
 .qfull{border-radius:8px;overflow:hidden;max-width:420px}
 body[data-view="band"] .center,body[data-view="quiz"] .center,body[data-view="band"] aside.right,body[data-view="quiz"] aside.right,body[data-view="band"] #nav,body[data-view="quiz"] #nav{display:none}
 #band section{max-width:640px;width:100%}
@@ -795,7 +798,7 @@ function renderLists(){
   const top=TEAM&&!!joined(); /* wer einem Team beigetreten ist, findet es zuerst */
   let h=(top?teamSection():"")+'<section><h2><i style="background:var(--off)"></i>Angriff</h2><div class="tiles">';
   state.off.forEach(p=>{h+='<button class="tile" data-act="selOff" data-id="'+p.id+'" aria-pressed="'+(p.id===play.id)+'">'+mini(p,null)+'<span>'+esc(p.name)+'</span></button>';});
-  h+='</div><div class="row"><button class="b sm'+(ui.pick?" on":"")+'" data-act="pick" aria-expanded="'+ui.pick+'">Neuer Spielzug</button>'+(state.off.length>1?'<button class="b sm" data-act="quizOpen">'+(quiz&&quiz.stage==="q"?"Lernen fortsetzen":"Spielzüge lernen")+'</button>':"")+'</div>';
+  h+='</div><div class="row"><button class="b sm'+(ui.pick?" on":"")+'" data-act="pick" aria-expanded="'+ui.pick+'">Neuer Spielzug</button>'+(state.off.length>1?'<button class="b sm" data-act="quizOpen">'+(quiz&&quiz.stage==="q"&&!quizStale()?"Lernen fortsetzen":"Spielzüge lernen")+'</button>':"")+'</div>';
   if(ui.pick){
     h+='<p class="hint">Mit welcher Formation?</p><div class="tiles">';
     Object.keys(FORMS).forEach(k=>{const f=newPlay();applyForm(f,k);h+='<button class="tile" data-act="newOff" data-k="'+k+'">'+mini(f,null)+'<span>'+FORMS[k][0]+'</span></button>';});
@@ -1252,7 +1255,7 @@ function goHome(){
   renderAll();
 }
 function onHash(){
-  const v=location.hash==="#spielzug"?"play":location.hash==="#band"&&curBand()&&!ui.team?"band":location.hash==="#lernen"&&quiz?"quiz":"home";
+  const v=location.hash==="#spielzug"?"play":location.hash==="#band"&&curBand()&&!ui.team?"band":location.hash==="#lernen"&&quiz&&!quizStale()?"quiz":"home";
   pushed=v!=="home";
   if(v===ui.view)return;
   if(v==="home"){endTool(true);stop();setSheet("");ui.warn=false;}
@@ -1625,7 +1628,7 @@ async function teamRefresh(quiet){
     jset("-team",{server:t.server,code:t.code,name:r.team.name,rev:r.team.rev,at:r.team.at,by:r.team.by,doc:r.doc});
     if(neu&&ui.team){
       const n=teamState(joined()),co=state.curOff,cd=state.curDef;
-      if(n){if(n.off.some(p=>p.id===co))n.curOff=co;if(n.def.some(c=>c.id===cd))n.curDef=cd;quiz=null;if(ui.view==="quiz")setView("home");state=n;ui.sel=null;ui.playing=false;ui.t=0;inval();}
+      if(n){if(n.off.some(p=>p.id===co))n.curOff=co;if(n.def.some(c=>c.id===cd))n.curDef=cd;if(ui.view==="quiz")goHome();quiz=null;state=n;ui.sel=null;ui.playing=false;ui.t=0;inval();}
     }
     if(r.team.rev!==t.rev)say("Team-Playbook aktualisiert: Version "+r.team.rev+".");else if(!quiet)say("Das Team-Playbook ist aktuell (Version "+t.rev+").");
     if(neu||!quiet)renderAll();
@@ -1782,12 +1785,27 @@ function teamStart(joining){
 /* ---------- Lernen: Abfrage aus den Spielzügen der Übersicht. Alles bleibt auf dem Gerät. ---------- */
 let quiz=null;
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t;}return a;};
-function qStore(){const q=jget("-quiz");return q&&typeof q==="object"&&q.st&&typeof q.st==="object"?q:{pos:-1,st:{}};}
+function qStore(){
+  const q=jget("-quiz"),ok=q&&typeof q==="object"&&q.st&&typeof q.st==="object"&&!Array.isArray(q.st);
+  return {pos:ok&&[0,1,2,3,4].indexOf(q.pos)>=0?q.pos:-1,st:ok?q.st:{}};
+}
+/* Wurde das Playbook seit Beginn der Runde geändert, stimmen Fragen und Antworten nicht mehr */
+function quizStale(){
+  if(!quiz||!quiz.qs)return false;
+  const cur=p=>state.off.find(x=>x.id===p.id);
+  return quiz.qs.slice(quiz.stage==="q"?quiz.i:quiz.qs.length).some(q=>{const p=cur(q.play);return !p||hsh(pack(p,null))!==q.h||(q.opts&&q.kind==="num"&&q.opts.some(o=>!cur(o)));});
+}
 /* Auf dem Feld wird eine Nummer angesagt, kein Name: gibt es ein Offense-Band, fragt das Quiz mit dessen Nummern */
 function qBand(){return bands().find(x=>x.side==="off"&&bandItems(x).length>1)||null;}
 function qNums(){const b=qBand(),m={};if(b)bandItems(b).forEach((p,i)=>{m[p.id]=i+1;});return m;}
 /* Zwei Routen gelten als gleich, wenn sie auf ein Yard genau übereinstimmen, samt Option und Verzögerung */
-const rsig=p=>JSON.stringify([p.route.map(q=>[Math.round(q.x),Math.round(q.y)]),p.options.filter(o=>o.pts.length).map(o=>[o.from,o.pts.map(q=>[Math.round(q.x),Math.round(q.y)])]),p.delay>0]);
+function rsame(a,b){
+  const pts=(m,n)=>m.length===n.length&&m.every((q,i)=>Math.abs(q.x-n[i].x)<1&&Math.abs(q.y-n[i].y)<1);
+  const oa=a.options.filter(o=>o.pts.length),ob=b.options.filter(o=>o.pts.length);
+  return (a.delay>0)===(b.delay>0)&&pts(a.route,b.route)&&oa.length===ob.length&&oa.every((o,i)=>o.from===ob[i].from&&pts(o.pts,ob[i].pts));
+}
+/* Zwei Spielzüge sehen gleich aus, wenn Aufstellung und alle Routen übereinstimmen */
+const looksSame=(a,b)=>a.players.every((p,i)=>Math.abs(p.x-b.players[i].x)<1&&Math.abs(p.y-b.players[i].y)<1&&rsame(p,b.players[i]));
 function qSvg(play,o){
   o=o||{};
   const hi=o.hi==null?-1:o.hi,top=o.top||21,pls=play.players.map((p,i)=>i===hi&&o.alt?Object.assign({},p,o.alt):p);
@@ -1800,9 +1818,10 @@ function qSvg(play,o){
     if(m.length>1)h+=poly(m,'stroke="'+c+'" stroke-width="'+w+'"')+arrow(m[m.length-2],m[m.length-1],c,1.8);
     if(i===hi&&p.delay>0)h+='<text x="'+p.x+'" y="'+(-p.y+3.6)+'" font-size="1.5" font-weight="700" fill="var(--chalk)" text-anchor="middle">Delay '+f1(p.delay)+' s</text>';
   });
+  if(o.tap)pls.forEach((p,i)=>{if(i>0)h+='<circle data-act="quizAns" data-v="'+i+'" cx="'+p.x+'" cy="'+(-p.y)+'" r="2.7" fill="transparent" style="cursor:pointer"/>';});
   pls.forEach((p,i)=>{
     const tap=o.tap&&i>0,c=col(i);
-    h+='<g'+(tap?' data-act="quizAns" data-v="'+i+'" style="cursor:pointer"':'')+'>'+(tap?'<circle cx="'+p.x+'" cy="'+(-p.y)+'" r="2.7" fill="transparent"/>':'')+
+    h+='<g'+(tap?' data-act="quizAns" data-v="'+i+'" style="cursor:pointer"':'')+'>'+
       (o.ok===i||o.no===i?'<circle cx="'+p.x+'" cy="'+(-p.y)+'" r="2.3" fill="none" stroke="'+(o.ok===i?"#7dffb0":"#ff6b5e")+'" stroke-width=".45"/>':'')+
       (i===1?'<rect x="'+(p.x-1.4)+'" y="'+(-p.y-1.4)+'" width="2.8" height="2.8" rx=".3" fill="'+c+'"/>':'<circle cx="'+p.x+'" cy="'+(-p.y)+'" r="1.6" fill="'+c+'"/>')+
       '<text x="'+p.x+'" y="'+(-p.y+.5)+'" font-size="1.4" font-weight="700" fill="#10231b" text-anchor="middle">'+esc(p.label)+'</text></g>';
@@ -1811,13 +1830,13 @@ function qSvg(play,o){
 }
 function qMake(play,pos,plays){
   const rnd=a=>a[Math.floor(Math.random()*a.length)];
-  const numQ=()=>{const opts=shuf([play,rnd(plays.filter(p=>p!==play))]);return {kind:"num",play,opts,ans:opts.indexOf(play)};};
+  const numQ=()=>{const rest=plays.filter(p=>p!==play),diff=rest.filter(p=>!looksSame(p,play)),opts=shuf([play,rnd(diff.length?diff:rest)]);return {kind:"num",play,opts,ans:opts.indexOf(play)};};
   const routeQ=pi=>{
-    const me=play.players[pi],seen={},opts=[{route:me.route,options:me.options,delay:me.delay}];seen[rsig(me)]=1;
+    const me=play.players[pi],opts=[{route:me.route,options:me.options,delay:me.delay}];
     const fits=x=>x.route.concat.apply(x.route,x.options.map(o=>o.pts)).every(q=>me.x+q.x>=.5&&me.x+q.x<=24.5); /* fremde Routen nur, wenn sie von hier aus im Feld bleiben */
     const same=[],other=[];
     plays.forEach(p=>p.players.forEach((x,i)=>{if(p!==play&&i===pi)same.push(x);else if(i>0&&i!==pi)other.push(x);}));
-    shuf(same).concat(shuf(other)).forEach(x=>{const s=rsig(x);if(opts.length<4&&!seen[s]&&fits(x)){seen[s]=1;opts.push({route:x.route,options:x.options,delay:x.delay});}});
+    shuf(same).concat(shuf(other)).forEach(x=>{if(opts.length<4&&fits(x)&&!opts.some(o=>rsame(o,x))){opts.push({route:x.route,options:x.options,delay:x.delay});}});
     if(opts.length<2)return null;
     const order=shuf(opts.map((_,k)=>k));let top=8;
     opts.forEach(x=>x.route.concat.apply(x.route,x.options.map(o=>o.pts)).forEach(q=>{top=Math.max(top,me.y+q.y+2.5);}));
@@ -1841,7 +1860,7 @@ function quizStart(){
   for(let k=0;k<n;k++){
     const c=plays.filter(p=>p!==last),tot=c.reduce((a,p)=>a+w(p),0);let r=Math.random()*tot,pick=c[c.length-1];
     for(let i=0;i<c.length;i++){r-=w(c[i]);if(r<=0){pick=c[i];break;}}
-    last=pick;qs.push(qMake(pick,pos,plays));
+    last=pick;const q=qMake(pick,pos,plays);q.h=hsh(pack(pick,null));qs.push(q);
   }
   quiz={stage:"q",qs,i:0,right:0,total:n,missed:[],sel:null,nums:qNums(),pos};
 }
@@ -1868,7 +1887,7 @@ function openQuiz(){
 }
 function quizAct(a,el){
   switch(a){
-    case "quizOpen":if(!quiz||quiz.stage==="end")quiz={stage:"start"};openQuiz();return;
+    case "quizOpen":if(!quiz||quiz.stage==="end"||quizStale())quiz={stage:"start"};openQuiz();return;
     case "quizPos":{const st=qStore();st.pos=+el.dataset.v;jset("-quiz",st);renderQuiz();return;}
     case "quizGo":if(state.off.length>1){quizStart();renderQuiz();$("quiz").scrollTop=0;}return;
     case "quizAns":quizAnswer(+el.dataset.v);return;
@@ -1897,7 +1916,7 @@ function renderQuiz(){
     h+='</section>';
   }else if(quiz.stage==="end"){
     h='<section><h2>Geschafft</h2><div class="qbig">'+quiz.right+' von '+quiz.total+'</div><p class="hint">beim ersten Versuch richtig.</p>';
-    const miss=quiz.missed.filter(p=>state.off.indexOf(p)>=0);
+    const miss=quiz.missed.filter(p=>state.off.some(x=>x.id===p.id));
     if(miss.length){h+='<p class="hint">Diese Spielzüge noch einmal ansehen:</p><div class="tiles">';
       miss.forEach(p=>{h+='<button class="tile" data-act="selOff" data-id="'+p.id+'">'+mini(p,null)+'<span>'+(quiz.nums[p.id]?"Nr. "+quiz.nums[p.id]+" · ":"")+esc(p.name)+'</span></button>';});h+='</div>';}
     h+='<div class="row"><button class="b pri" data-act="quizGo">Noch eine Runde</button><button class="b" data-act="quizReset">Position wechseln</button><button class="b" data-act="quizEnd">Fertig</button></div></section>';
@@ -1912,7 +1931,7 @@ function renderQuiz(){
     }else if(q.kind==="target"){
       h+='<p>Auf wen geht der Wurf? Tippe den Spieler an.</p><div class="qfull">'+qSvg(q.play,done?{routes:"all",ok:q.ans,no:ok?-1:quiz.sel}:{tap:true,top:9})+'</div>';
     }else if(q.kind==="catch"){
-      h+='<p>Fängt <b>'+esc(q.play.players[q.play.throw.to].label)+'</b> den Ball im Lauf oder im Stand?</p><div class="row">'+["im Lauf","im Stand am Routenende"].map((t,k)=>'<button class="b '+cls(k)+'" data-act="quizAns" data-v="'+k+'"'+(done?" disabled":"")+'>'+t+'</button>').join("")+'</div>';
+      h+='<p>Fängt <b>'+esc(q.play.players[q.play.throw.to].label)+'</b> den Ball im Lauf oder im Stand?</p><div class="row">'+["im Lauf","im Stand am Routenende"].map((t,k)=>'<button class="b '+cls(k).replace("qopt","qtxt")+'" data-act="quizAns" data-v="'+k+'"'+(done?" disabled":"")+'>'+(done&&k===q.ans?"✓ ":done&&k===quiz.sel?"✗ ":"")+t+'</button>').join("")+'</div>';
     }else{
       h+='<p>Welcher Spielzug ist das?</p><div class="qgrid">';
       q.opts.forEach((p,k)=>{h+='<button class="'+cls(k)+'" data-act="quizAns" data-v="'+k+'"'+(done?" disabled":"")+' aria-label="Spielzug '+(k+1)+'">'+qSvg(p,{routes:"all"})+'</button>';});
@@ -2067,7 +2086,7 @@ function start(hot){
     if(e.key==="Enter"&&e.target.id&&e.target.id.indexOf("tf-")===0){teamDo();e.preventDefault();return;}
     if(e.key==="Enter"&&(e.target.id==="vidUrl"||e.target.id==="vidTitle")){act("vidAdd",e.target);e.preventDefault();return;}
     if(e.key==="Escape"&&ui.sheet){setSheet("");return;}
-    if(typing)return;
+    if(typing||ui.view==="quiz")return;
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){doUndo();e.preventDefault();}
     else if(e.key===" "&&tag!=="button"){playPause();e.preventDefault();}
   });
